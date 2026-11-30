@@ -6,16 +6,16 @@
 
 ## 测试对象与环境
 
-- 挂载：`quark-encrypt`（加密挂载，root `/Encrypt`），测试期间临时设置 `test_enabled = true`，测完已恢复为 `false`。
-- 文件：`/Linus.mp4`，198,299,859 字节（约 189 MiB），只读测试，未创建、修改或删除任何云盘内容。
+- 挂载：`quark-encrypt`（加密挂载，root `/Videos`），测试期间临时设置 `test_enabled = true`，测完已恢复为 `false`。
+- 文件：`/sample.mp4`，样例文件（大小已脱敏），只读测试，未创建、修改或删除任何云盘内容。
 - 环境：macOS arm64，macFUSE，1 MiB 读块，`cache-mode=both`，`pattern=both`，3 次采样，10 个 seek 点、每次 1 MiB。
-- 校验：3 次冷读和 3 次热读的内容 SHA-256 完全一致（`4f1bc3ae…a215a57`），确认读取内容稳定。
+- 校验：3 次冷读和 3 次热读的内容 SHA-256 完全一致（`已脱敏`），确认读取内容稳定。
 
 ## 命令
 
 ```sh
 qrypt probe test read --config ./qrypt.toml --mount quark-encrypt \
-  --mount-point /tmp/qrypt-real/qe/mnt --path "/Linus.mp4" \
+  --mount-point /tmp/qrypt-bench/qe/mnt --path "/sample.mp4" \
   --samples 3 --cache-mode both --pattern both \
   --seek-count 10 --seek-size 1m --block-size 1m
 ```
@@ -24,7 +24,7 @@ qrypt probe test read --config ./qrypt.toml --mount quark-encrypt \
 
 ## 基准结果
 
-### 顺序读（整个文件，198,299,859 字节）
+### 顺序读（整个文件，样例文件大小已脱敏）
 
 | 模式 | 样本 1 | 样本 2 | 样本 3 | 中位 | p95 TTFB |
 | --- | --- | --- | --- | --- | --- |

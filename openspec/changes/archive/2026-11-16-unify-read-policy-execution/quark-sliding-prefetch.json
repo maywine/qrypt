@@ -2,8 +2,8 @@
   "date": "2026-11-16",
   "commit": "4574fb7",
   "toolchain": "go1.27.4 darwin/arm64",
-  "file": "quark-encrypt/影视飓风样片.mp4",
-  "plaintext_file_bytes": 406288683,
+  "file": "quark-encrypt/sample.mp4",
+  "plaintext_file_bytes": 0,
   "control": "working tree snapshot at start of sliding-window task; progressive chunk delivery with read-completion scheduling; Go overlay for scheduler.go, reader.go, state.go, scope.go and an empty prefetch_session.go",
   "candidate": "same Quark defaults, progressive block delivery and 3 s target takeover, with scope-owned cursor-bounded completion/consumption driven prefetch, capacity notifications, bounded batched tails and cleared retired range references",
   "order": [
@@ -14,7 +14,7 @@
     "control",
     "sliding"
   ],
-  "seek_workload": "20 fixed offsets i * (406288683 - 1048576) // 20; new FD; 1 MiB pread; F_NOCACHE; idle drain and VFS clear before each point",
+  "seek_workload": "20 fixed offsets i * (0 - 1048576) // 20; new FD; 1 MiB pread; F_NOCACHE; idle drain and VFS clear before each point",
   "sequential_workload": "256 contiguous 1 MiB pread from offset 0, new FD, F_NOCACHE, idle drain and VFS clear; 8 MiB intervals include startup and tail",
   "cache": "durable cache disabled globally and per mount; within-sample hot chunks reused; metadata, URL, nonce and CDN caches remain",
   "hash_mismatches": [],
@@ -64,7 +64,7 @@
         "bytes": 268435456,
         "elapsed_ms": 21228.22604200337,
         "mib_per_sec": 12.059415586279508,
-        "sha256": "3fe720a7842f33b68c5b6b9649f1dea54bbff8da83d2dacce6bd05742ef73f0f",
+        "sha256": "0",
         "intervals": [
           {
             "end_mib": 8,
@@ -259,140 +259,140 @@
           "offset": 20262005,
           "elapsed_ms": 736.2814999942202,
           "bytes": 1048576,
-          "sha256": "0e4f9b2b454c03c9a3b6dfaf2ab62767df183098a8b30882851972328e6ab20c"
+          "sha256": "0"
         },
         {
           "index": 2,
           "offset": 40524010,
           "elapsed_ms": 468.39908297988586,
           "bytes": 1048576,
-          "sha256": "02c4f828ffed76d1c2ebf5655c7ef5c6e74daba79f8c2f8447429b571c574346"
+          "sha256": "0"
         },
         {
           "index": 3,
           "offset": 60786016,
           "elapsed_ms": 1338.2521669846028,
           "bytes": 1048576,
-          "sha256": "9ff846d1edfb3ca84f33bfb940d2bc623b4680135c3bbf762678fd58ee677352"
+          "sha256": "0"
         },
         {
           "index": 4,
           "offset": 81048021,
           "elapsed_ms": 505.71116601349786,
           "bytes": 1048576,
-          "sha256": "1e84244eee9fcc4f0a9003a04521bb9a54766ea67914fdacf2457981457b5840"
+          "sha256": "0"
         },
         {
           "index": 5,
           "offset": 101310026,
           "elapsed_ms": 490.4754589952063,
           "bytes": 1048576,
-          "sha256": "6bc2baa36b4674d34f35c45e9988cef675fb4e23b4aac4e483c3f04b5282b56e"
+          "sha256": "0"
         },
         {
           "index": 6,
           "offset": 121572032,
           "elapsed_ms": 623.1873340148013,
           "bytes": 1048576,
-          "sha256": "ae139d99e5572732c4fad8cd4ef82d4454c4e4db9317758b7a5ff87976bdaf83"
+          "sha256": "0"
         },
         {
           "index": 7,
           "offset": 141834037,
           "elapsed_ms": 402.39100001053885,
           "bytes": 1048576,
-          "sha256": "4625432f24dd211acc6af0757132ccd3ff2ad7dc3e15d671d2b87e133d551905"
+          "sha256": "0"
         },
         {
           "index": 8,
           "offset": 162096042,
           "elapsed_ms": 661.1952920211479,
           "bytes": 1048576,
-          "sha256": "7a920952251d0accdd4bdd99f60386e02eb88ac7472adb9840c6d83d7ff11ca5"
+          "sha256": "0"
         },
         {
           "index": 9,
           "offset": 182358048,
           "elapsed_ms": 607.3630420141853,
           "bytes": 1048576,
-          "sha256": "e7a56c2fcb69d91612174273dcce096816f2850f951cc28ce70d1bc5c41f585e"
+          "sha256": "0"
         },
         {
           "index": 10,
           "offset": 202620053,
           "elapsed_ms": 534.0271659952123,
           "bytes": 1048576,
-          "sha256": "34ddeee147fcc49a4ed516b2d75a7aa06d4a32fd28a2c54d3920976e6e4c48a8"
+          "sha256": "0"
         },
         {
           "index": 11,
           "offset": 222882058,
           "elapsed_ms": 642.7916249958798,
           "bytes": 1048576,
-          "sha256": "17586e079481c0321f2f810a9a82b76525425e372c0983e6b1126f3c9adfa352"
+          "sha256": "0"
         },
         {
           "index": 12,
           "offset": 243144064,
           "elapsed_ms": 899.0719590219669,
           "bytes": 1048576,
-          "sha256": "872ed9350b89fe4500b2b8c9eee9b06f1c56a6bf420392d25b63825f352f3dc9"
+          "sha256": "0"
         },
         {
           "index": 13,
           "offset": 263406069,
           "elapsed_ms": 589.0819999913219,
           "bytes": 1048576,
-          "sha256": "38b7c47826c07261b01a18d9b8fcc8b721a29b07fe4359c7ce9b3855be91fb7d"
+          "sha256": "0"
         },
         {
           "index": 14,
           "offset": 283668074,
           "elapsed_ms": 686.5783329994883,
           "bytes": 1048576,
-          "sha256": "dfd1ea7cfd59c805e8b2c322529193e37c267b5398f635a103f20f41516022d4"
+          "sha256": "0"
         },
         {
           "index": 15,
           "offset": 303930080,
           "elapsed_ms": 697.6008750207257,
           "bytes": 1048576,
-          "sha256": "6e8ae9e8037217d020770ca95bffbee54a2759d1ad8d0f2920a85e8bf2bc8d08"
+          "sha256": "0"
         },
         {
           "index": 16,
           "offset": 324192085,
           "elapsed_ms": 593.0707080115099,
           "bytes": 1048576,
-          "sha256": "ce14b6003f3190551fa2218cb35a9f9ddfbfd3feeccf207ea06752c04e81d414"
+          "sha256": "0"
         },
         {
           "index": 17,
           "offset": 344454090,
           "elapsed_ms": 845.4064590041526,
           "bytes": 1048576,
-          "sha256": "967c0b973c3f0b0ad8790b7f7ff8c9cc55039b10f4ae09102bfabad4b4b83a84"
+          "sha256": "0"
         },
         {
           "index": 18,
           "offset": 364716096,
           "elapsed_ms": 711.1130839912221,
           "bytes": 1048576,
-          "sha256": "45a2e5b9cd36c931648ac73a52de0a4163c1ede4afcec0ba189bc137c5dcf7cf"
+          "sha256": "0"
         },
         {
           "index": 19,
           "offset": 384978101,
           "elapsed_ms": 754.3076250003651,
           "bytes": 1048576,
-          "sha256": "f6a84f3c133ec2b25496d61d854134ae41d9056dc290eab80eb94deb6b34cbe2"
+          "sha256": "0"
         },
         {
           "index": 20,
           "offset": 405240107,
           "elapsed_ms": 535.766999993939,
           "bytes": 1048576,
-          "sha256": "3eadf8bcbb025c7b9e74fe87f2a3223f5ffebf29f79624a0ae533a490079109f"
+          "sha256": "0"
         }
       ]
     },
@@ -422,7 +422,7 @@
         "bytes": 268435456,
         "elapsed_ms": 27455.607166019036,
         "mib_per_sec": 9.324142731647303,
-        "sha256": "3fe720a7842f33b68c5b6b9649f1dea54bbff8da83d2dacce6bd05742ef73f0f",
+        "sha256": "0",
         "intervals": [
           {
             "end_mib": 8,
@@ -617,140 +617,140 @@
           "offset": 20262005,
           "elapsed_ms": 1639.709875016706,
           "bytes": 1048576,
-          "sha256": "0e4f9b2b454c03c9a3b6dfaf2ab62767df183098a8b30882851972328e6ab20c"
+          "sha256": "0"
         },
         {
           "index": 2,
           "offset": 40524010,
           "elapsed_ms": 726.9153340021148,
           "bytes": 1048576,
-          "sha256": "02c4f828ffed76d1c2ebf5655c7ef5c6e74daba79f8c2f8447429b571c574346"
+          "sha256": "0"
         },
         {
           "index": 3,
           "offset": 60786016,
           "elapsed_ms": 689.107915997738,
           "bytes": 1048576,
-          "sha256": "9ff846d1edfb3ca84f33bfb940d2bc623b4680135c3bbf762678fd58ee677352"
+          "sha256": "0"
         },
         {
           "index": 4,
           "offset": 81048021,
           "elapsed_ms": 557.328790979227,
           "bytes": 1048576,
-          "sha256": "1e84244eee9fcc4f0a9003a04521bb9a54766ea67914fdacf2457981457b5840"
+          "sha256": "0"
         },
         {
           "index": 5,
           "offset": 101310026,
           "elapsed_ms": 940.9405410115141,
           "bytes": 1048576,
-          "sha256": "6bc2baa36b4674d34f35c45e9988cef675fb4e23b4aac4e483c3f04b5282b56e"
+          "sha256": "0"
         },
         {
           "index": 6,
           "offset": 121572032,
           "elapsed_ms": 609.9883329879958,
           "bytes": 1048576,
-          "sha256": "ae139d99e5572732c4fad8cd4ef82d4454c4e4db9317758b7a5ff87976bdaf83"
+          "sha256": "0"
         },
         {
           "index": 7,
           "offset": 141834037,
           "elapsed_ms": 651.0736669879407,
           "bytes": 1048576,
-          "sha256": "4625432f24dd211acc6af0757132ccd3ff2ad7dc3e15d671d2b87e133d551905"
+          "sha256": "0"
         },
         {
           "index": 8,
           "offset": 162096042,
           "elapsed_ms": 620.9815830225125,
           "bytes": 1048576,
-          "sha256": "7a920952251d0accdd4bdd99f60386e02eb88ac7472adb9840c6d83d7ff11ca5"
+          "sha256": "0"
         },
         {
           "index": 9,
           "offset": 182358048,
           "elapsed_ms": 749.0436249936465,
           "bytes": 1048576,
-          "sha256": "e7a56c2fcb69d91612174273dcce096816f2850f951cc28ce70d1bc5c41f585e"
+          "sha256": "0"
         },
         {
           "index": 10,
           "offset": 202620053,
           "elapsed_ms": 768.5621659911703,
           "bytes": 1048576,
-          "sha256": "34ddeee147fcc49a4ed516b2d75a7aa06d4a32fd28a2c54d3920976e6e4c48a8"
+          "sha256": "0"
         },
         {
           "index": 11,
           "offset": 222882058,
           "elapsed_ms": 641.7485830024816,
           "bytes": 1048576,
-          "sha256": "17586e079481c0321f2f810a9a82b76525425e372c0983e6b1126f3c9adfa352"
+          "sha256": "0"
         },
         {
           "index": 12,
           "offset": 243144064,
           "elapsed_ms": 823.3935000025667,
           "bytes": 1048576,
-          "sha256": "872ed9350b89fe4500b2b8c9eee9b06f1c56a6bf420392d25b63825f352f3dc9"
+          "sha256": "0"
         },
         {
           "index": 13,
           "offset": 263406069,
           "elapsed_ms": 711.0927500179969,
           "bytes": 1048576,
-          "sha256": "38b7c47826c07261b01a18d9b8fcc8b721a29b07fe4359c7ce9b3855be91fb7d"
+          "sha256": "0"
         },
         {
           "index": 14,
           "offset": 283668074,
           "elapsed_ms": 888.6282079911325,
           "bytes": 1048576,
-          "sha256": "dfd1ea7cfd59c805e8b2c322529193e37c267b5398f635a103f20f41516022d4"
+          "sha256": "0"
         },
         {
           "index": 15,
           "offset": 303930080,
           "elapsed_ms": 675.0053750001825,
           "bytes": 1048576,
-          "sha256": "6e8ae9e8037217d020770ca95bffbee54a2759d1ad8d0f2920a85e8bf2bc8d08"
+          "sha256": "0"
         },
         {
           "index": 16,
           "offset": 324192085,
           "elapsed_ms": 752.4567090149503,
           "bytes": 1048576,
-          "sha256": "ce14b6003f3190551fa2218cb35a9f9ddfbfd3feeccf207ea06752c04e81d414"
+          "sha256": "0"
         },
         {
           "index": 17,
           "offset": 344454090,
           "elapsed_ms": 971.4467499870807,
           "bytes": 1048576,
-          "sha256": "967c0b973c3f0b0ad8790b7f7ff8c9cc55039b10f4ae09102bfabad4b4b83a84"
+          "sha256": "0"
         },
         {
           "index": 18,
           "offset": 364716096,
           "elapsed_ms": 740.6498329946771,
           "bytes": 1048576,
-          "sha256": "45a2e5b9cd36c931648ac73a52de0a4163c1ede4afcec0ba189bc137c5dcf7cf"
+          "sha256": "0"
         },
         {
           "index": 19,
           "offset": 384978101,
           "elapsed_ms": 694.6691670164,
           "bytes": 1048576,
-          "sha256": "f6a84f3c133ec2b25496d61d854134ae41d9056dc290eab80eb94deb6b34cbe2"
+          "sha256": "0"
         },
         {
           "index": 20,
           "offset": 405240107,
           "elapsed_ms": 511.87204199959524,
           "bytes": 1048576,
-          "sha256": "3eadf8bcbb025c7b9e74fe87f2a3223f5ffebf29f79624a0ae533a490079109f"
+          "sha256": "0"
         }
       ]
     },
@@ -780,7 +780,7 @@
         "bytes": 268435456,
         "elapsed_ms": 26988.19820798235,
         "mib_per_sec": 9.485627681668738,
-        "sha256": "3fe720a7842f33b68c5b6b9649f1dea54bbff8da83d2dacce6bd05742ef73f0f",
+        "sha256": "0",
         "intervals": [
           {
             "end_mib": 8,
@@ -975,140 +975,140 @@
           "offset": 20262005,
           "elapsed_ms": 974.7604999865871,
           "bytes": 1048576,
-          "sha256": "0e4f9b2b454c03c9a3b6dfaf2ab62767df183098a8b30882851972328e6ab20c"
+          "sha256": "0"
         },
         {
           "index": 2,
           "offset": 40524010,
           "elapsed_ms": 483.58004199690185,
           "bytes": 1048576,
-          "sha256": "02c4f828ffed76d1c2ebf5655c7ef5c6e74daba79f8c2f8447429b571c574346"
+          "sha256": "0"
         },
         {
           "index": 3,
           "offset": 60786016,
           "elapsed_ms": 636.2885000125971,
           "bytes": 1048576,
-          "sha256": "9ff846d1edfb3ca84f33bfb940d2bc623b4680135c3bbf762678fd58ee677352"
+          "sha256": "0"
         },
         {
           "index": 4,
           "offset": 81048021,
           "elapsed_ms": 519.101582991425,
           "bytes": 1048576,
-          "sha256": "1e84244eee9fcc4f0a9003a04521bb9a54766ea67914fdacf2457981457b5840"
+          "sha256": "0"
         },
         {
           "index": 5,
           "offset": 101310026,
           "elapsed_ms": 528.1965410104021,
           "bytes": 1048576,
-          "sha256": "6bc2baa36b4674d34f35c45e9988cef675fb4e23b4aac4e483c3f04b5282b56e"
+          "sha256": "0"
         },
         {
           "index": 6,
           "offset": 121572032,
           "elapsed_ms": 717.0365000201855,
           "bytes": 1048576,
-          "sha256": "ae139d99e5572732c4fad8cd4ef82d4454c4e4db9317758b7a5ff87976bdaf83"
+          "sha256": "0"
         },
         {
           "index": 7,
           "offset": 141834037,
           "elapsed_ms": 516.8665839883033,
           "bytes": 1048576,
-          "sha256": "4625432f24dd211acc6af0757132ccd3ff2ad7dc3e15d671d2b87e133d551905"
+          "sha256": "0"
         },
         {
           "index": 8,
           "offset": 162096042,
           "elapsed_ms": 514.2735000117682,
           "bytes": 1048576,
-          "sha256": "7a920952251d0accdd4bdd99f60386e02eb88ac7472adb9840c6d83d7ff11ca5"
+          "sha256": "0"
         },
         {
           "index": 9,
           "offset": 182358048,
           "elapsed_ms": 532.9449590062723,
           "bytes": 1048576,
-          "sha256": "e7a56c2fcb69d91612174273dcce096816f2850f951cc28ce70d1bc5c41f585e"
+          "sha256": "0"
         },
         {
           "index": 10,
           "offset": 202620053,
           "elapsed_ms": 747.0455419970676,
           "bytes": 1048576,
-          "sha256": "34ddeee147fcc49a4ed516b2d75a7aa06d4a32fd28a2c54d3920976e6e4c48a8"
+          "sha256": "0"
         },
         {
           "index": 11,
           "offset": 222882058,
           "elapsed_ms": 594.53649999341,
           "bytes": 1048576,
-          "sha256": "17586e079481c0321f2f810a9a82b76525425e372c0983e6b1126f3c9adfa352"
+          "sha256": "0"
         },
         {
           "index": 12,
           "offset": 243144064,
           "elapsed_ms": 645.612207998056,
           "bytes": 1048576,
-          "sha256": "872ed9350b89fe4500b2b8c9eee9b06f1c56a6bf420392d25b63825f352f3dc9"
+          "sha256": "0"
         },
         {
           "index": 13,
           "offset": 263406069,
           "elapsed_ms": 674.5528750179801,
           "bytes": 1048576,
-          "sha256": "38b7c47826c07261b01a18d9b8fcc8b721a29b07fe4359c7ce9b3855be91fb7d"
+          "sha256": "0"
         },
         {
           "index": 14,
           "offset": 283668074,
           "elapsed_ms": 978.8817079970613,
           "bytes": 1048576,
-          "sha256": "dfd1ea7cfd59c805e8b2c322529193e37c267b5398f635a103f20f41516022d4"
+          "sha256": "0"
         },
         {
           "index": 15,
           "offset": 303930080,
           "elapsed_ms": 743.6021660105325,
           "bytes": 1048576,
-          "sha256": "6e8ae9e8037217d020770ca95bffbee54a2759d1ad8d0f2920a85e8bf2bc8d08"
+          "sha256": "0"
         },
         {
           "index": 16,
           "offset": 324192085,
           "elapsed_ms": 678.813957987586,
           "bytes": 1048576,
-          "sha256": "ce14b6003f3190551fa2218cb35a9f9ddfbfd3feeccf207ea06752c04e81d414"
+          "sha256": "0"
         },
         {
           "index": 17,
           "offset": 344454090,
           "elapsed_ms": 648.232542007463,
           "bytes": 1048576,
-          "sha256": "967c0b973c3f0b0ad8790b7f7ff8c9cc55039b10f4ae09102bfabad4b4b83a84"
+          "sha256": "0"
         },
         {
           "index": 18,
           "offset": 364716096,
           "elapsed_ms": 952.1702910133172,
           "bytes": 1048576,
-          "sha256": "45a2e5b9cd36c931648ac73a52de0a4163c1ede4afcec0ba189bc137c5dcf7cf"
+          "sha256": "0"
         },
         {
           "index": 19,
           "offset": 384978101,
           "elapsed_ms": 652.8774999896996,
           "bytes": 1048576,
-          "sha256": "f6a84f3c133ec2b25496d61d854134ae41d9056dc290eab80eb94deb6b34cbe2"
+          "sha256": "0"
         },
         {
           "index": 20,
           "offset": 405240107,
           "elapsed_ms": 504.60879202000797,
           "bytes": 1048576,
-          "sha256": "3eadf8bcbb025c7b9e74fe87f2a3223f5ffebf29f79624a0ae533a490079109f"
+          "sha256": "0"
         }
       ]
     },
@@ -1138,7 +1138,7 @@
         "bytes": 268435456,
         "elapsed_ms": 28892.432082997402,
         "mib_per_sec": 8.860451735755769,
-        "sha256": "3fe720a7842f33b68c5b6b9649f1dea54bbff8da83d2dacce6bd05742ef73f0f",
+        "sha256": "0",
         "intervals": [
           {
             "end_mib": 8,
@@ -1333,140 +1333,140 @@
           "offset": 20262005,
           "elapsed_ms": 1062.621583987493,
           "bytes": 1048576,
-          "sha256": "0e4f9b2b454c03c9a3b6dfaf2ab62767df183098a8b30882851972328e6ab20c"
+          "sha256": "0"
         },
         {
           "index": 2,
           "offset": 40524010,
           "elapsed_ms": 369.1405839927029,
           "bytes": 1048576,
-          "sha256": "02c4f828ffed76d1c2ebf5655c7ef5c6e74daba79f8c2f8447429b571c574346"
+          "sha256": "0"
         },
         {
           "index": 3,
           "offset": 60786016,
           "elapsed_ms": 515.2191249944735,
           "bytes": 1048576,
-          "sha256": "9ff846d1edfb3ca84f33bfb940d2bc623b4680135c3bbf762678fd58ee677352"
+          "sha256": "0"
         },
         {
           "index": 4,
           "offset": 81048021,
           "elapsed_ms": 610.7124160043895,
           "bytes": 1048576,
-          "sha256": "1e84244eee9fcc4f0a9003a04521bb9a54766ea67914fdacf2457981457b5840"
+          "sha256": "0"
         },
         {
           "index": 5,
           "offset": 101310026,
           "elapsed_ms": 634.2085409851279,
           "bytes": 1048576,
-          "sha256": "6bc2baa36b4674d34f35c45e9988cef675fb4e23b4aac4e483c3f04b5282b56e"
+          "sha256": "0"
         },
         {
           "index": 6,
           "offset": 121572032,
           "elapsed_ms": 456.882708997,
           "bytes": 1048576,
-          "sha256": "ae139d99e5572732c4fad8cd4ef82d4454c4e4db9317758b7a5ff87976bdaf83"
+          "sha256": "0"
         },
         {
           "index": 7,
           "offset": 141834037,
           "elapsed_ms": 690.2187499799766,
           "bytes": 1048576,
-          "sha256": "4625432f24dd211acc6af0757132ccd3ff2ad7dc3e15d671d2b87e133d551905"
+          "sha256": "0"
         },
         {
           "index": 8,
           "offset": 162096042,
           "elapsed_ms": 578.1813329958823,
           "bytes": 1048576,
-          "sha256": "7a920952251d0accdd4bdd99f60386e02eb88ac7472adb9840c6d83d7ff11ca5"
+          "sha256": "0"
         },
         {
           "index": 9,
           "offset": 182358048,
           "elapsed_ms": 750.649916997645,
           "bytes": 1048576,
-          "sha256": "e7a56c2fcb69d91612174273dcce096816f2850f951cc28ce70d1bc5c41f585e"
+          "sha256": "0"
         },
         {
           "index": 10,
           "offset": 202620053,
           "elapsed_ms": 810.0139579910319,
           "bytes": 1048576,
-          "sha256": "34ddeee147fcc49a4ed516b2d75a7aa06d4a32fd28a2c54d3920976e6e4c48a8"
+          "sha256": "0"
         },
         {
           "index": 11,
           "offset": 222882058,
           "elapsed_ms": 669.5303329906892,
           "bytes": 1048576,
-          "sha256": "17586e079481c0321f2f810a9a82b76525425e372c0983e6b1126f3c9adfa352"
+          "sha256": "0"
         },
         {
           "index": 12,
           "offset": 243144064,
           "elapsed_ms": 759.9438750185072,
           "bytes": 1048576,
-          "sha256": "872ed9350b89fe4500b2b8c9eee9b06f1c56a6bf420392d25b63825f352f3dc9"
+          "sha256": "0"
         },
         {
           "index": 13,
           "offset": 263406069,
           "elapsed_ms": 692.630083009135,
           "bytes": 1048576,
-          "sha256": "38b7c47826c07261b01a18d9b8fcc8b721a29b07fe4359c7ce9b3855be91fb7d"
+          "sha256": "0"
         },
         {
           "index": 14,
           "offset": 283668074,
           "elapsed_ms": 554.3681250128429,
           "bytes": 1048576,
-          "sha256": "dfd1ea7cfd59c805e8b2c322529193e37c267b5398f635a103f20f41516022d4"
+          "sha256": "0"
         },
         {
           "index": 15,
           "offset": 303930080,
           "elapsed_ms": 659.7672919742763,
           "bytes": 1048576,
-          "sha256": "6e8ae9e8037217d020770ca95bffbee54a2759d1ad8d0f2920a85e8bf2bc8d08"
+          "sha256": "0"
         },
         {
           "index": 16,
           "offset": 324192085,
           "elapsed_ms": 1052.4770000192802,
           "bytes": 1048576,
-          "sha256": "ce14b6003f3190551fa2218cb35a9f9ddfbfd3feeccf207ea06752c04e81d414"
+          "sha256": "0"
         },
         {
           "index": 17,
           "offset": 344454090,
           "elapsed_ms": 932.423583988566,
           "bytes": 1048576,
-          "sha256": "967c0b973c3f0b0ad8790b7f7ff8c9cc55039b10f4ae09102bfabad4b4b83a84"
+          "sha256": "0"
         },
         {
           "index": 18,
           "offset": 364716096,
           "elapsed_ms": 706.5341249981429,
           "bytes": 1048576,
-          "sha256": "45a2e5b9cd36c931648ac73a52de0a4163c1ede4afcec0ba189bc137c5dcf7cf"
+          "sha256": "0"
         },
         {
           "index": 19,
           "offset": 384978101,
           "elapsed_ms": 702.5959579914343,
           "bytes": 1048576,
-          "sha256": "f6a84f3c133ec2b25496d61d854134ae41d9056dc290eab80eb94deb6b34cbe2"
+          "sha256": "0"
         },
         {
           "index": 20,
           "offset": 405240107,
           "elapsed_ms": 640.3602499922272,
           "bytes": 1048576,
-          "sha256": "3eadf8bcbb025c7b9e74fe87f2a3223f5ffebf29f79624a0ae533a490079109f"
+          "sha256": "0"
         }
       ]
     },
@@ -1496,7 +1496,7 @@
         "bytes": 268435456,
         "elapsed_ms": 28757.575791998534,
         "mib_per_sec": 8.902002096825877,
-        "sha256": "3fe720a7842f33b68c5b6b9649f1dea54bbff8da83d2dacce6bd05742ef73f0f",
+        "sha256": "0",
         "intervals": [
           {
             "end_mib": 8,
@@ -1691,140 +1691,140 @@
           "offset": 20262005,
           "elapsed_ms": 1305.0615419924725,
           "bytes": 1048576,
-          "sha256": "0e4f9b2b454c03c9a3b6dfaf2ab62767df183098a8b30882851972328e6ab20c"
+          "sha256": "0"
         },
         {
           "index": 2,
           "offset": 40524010,
           "elapsed_ms": 576.7672090150882,
           "bytes": 1048576,
-          "sha256": "02c4f828ffed76d1c2ebf5655c7ef5c6e74daba79f8c2f8447429b571c574346"
+          "sha256": "0"
         },
         {
           "index": 3,
           "offset": 60786016,
           "elapsed_ms": 657.8546660020947,
           "bytes": 1048576,
-          "sha256": "9ff846d1edfb3ca84f33bfb940d2bc623b4680135c3bbf762678fd58ee677352"
+          "sha256": "0"
         },
         {
           "index": 4,
           "offset": 81048021,
           "elapsed_ms": 706.6754589905031,
           "bytes": 1048576,
-          "sha256": "1e84244eee9fcc4f0a9003a04521bb9a54766ea67914fdacf2457981457b5840"
+          "sha256": "0"
         },
         {
           "index": 5,
           "offset": 101310026,
           "elapsed_ms": 718.5644170094747,
           "bytes": 1048576,
-          "sha256": "6bc2baa36b4674d34f35c45e9988cef675fb4e23b4aac4e483c3f04b5282b56e"
+          "sha256": "0"
         },
         {
           "index": 6,
           "offset": 121572032,
           "elapsed_ms": 831.0107080033049,
           "bytes": 1048576,
-          "sha256": "ae139d99e5572732c4fad8cd4ef82d4454c4e4db9317758b7a5ff87976bdaf83"
+          "sha256": "0"
         },
         {
           "index": 7,
           "offset": 141834037,
           "elapsed_ms": 635.379124985775,
           "bytes": 1048576,
-          "sha256": "4625432f24dd211acc6af0757132ccd3ff2ad7dc3e15d671d2b87e133d551905"
+          "sha256": "0"
         },
         {
           "index": 8,
           "offset": 162096042,
           "elapsed_ms": 556.7700419924222,
           "bytes": 1048576,
-          "sha256": "7a920952251d0accdd4bdd99f60386e02eb88ac7472adb9840c6d83d7ff11ca5"
+          "sha256": "0"
         },
         {
           "index": 9,
           "offset": 182358048,
           "elapsed_ms": 880.5798329995014,
           "bytes": 1048576,
-          "sha256": "e7a56c2fcb69d91612174273dcce096816f2850f951cc28ce70d1bc5c41f585e"
+          "sha256": "0"
         },
         {
           "index": 10,
           "offset": 202620053,
           "elapsed_ms": 720.7332920224871,
           "bytes": 1048576,
-          "sha256": "34ddeee147fcc49a4ed516b2d75a7aa06d4a32fd28a2c54d3920976e6e4c48a8"
+          "sha256": "0"
         },
         {
           "index": 11,
           "offset": 222882058,
           "elapsed_ms": 742.043707985431,
           "bytes": 1048576,
-          "sha256": "17586e079481c0321f2f810a9a82b76525425e372c0983e6b1126f3c9adfa352"
+          "sha256": "0"
         },
         {
           "index": 12,
           "offset": 243144064,
           "elapsed_ms": 650.4625420202501,
           "bytes": 1048576,
-          "sha256": "872ed9350b89fe4500b2b8c9eee9b06f1c56a6bf420392d25b63825f352f3dc9"
+          "sha256": "0"
         },
         {
           "index": 13,
           "offset": 263406069,
           "elapsed_ms": 789.7641250165179,
           "bytes": 1048576,
-          "sha256": "38b7c47826c07261b01a18d9b8fcc8b721a29b07fe4359c7ce9b3855be91fb7d"
+          "sha256": "0"
         },
         {
           "index": 14,
           "offset": 283668074,
           "elapsed_ms": 715.7296249934006,
           "bytes": 1048576,
-          "sha256": "dfd1ea7cfd59c805e8b2c322529193e37c267b5398f635a103f20f41516022d4"
+          "sha256": "0"
         },
         {
           "index": 15,
           "offset": 303930080,
           "elapsed_ms": 740.7654159760568,
           "bytes": 1048576,
-          "sha256": "6e8ae9e8037217d020770ca95bffbee54a2759d1ad8d0f2920a85e8bf2bc8d08"
+          "sha256": "0"
         },
         {
           "index": 16,
           "offset": 324192085,
           "elapsed_ms": 842.2192090074532,
           "bytes": 1048576,
-          "sha256": "ce14b6003f3190551fa2218cb35a9f9ddfbfd3feeccf207ea06752c04e81d414"
+          "sha256": "0"
         },
         {
           "index": 17,
           "offset": 344454090,
           "elapsed_ms": 662.8159999963827,
           "bytes": 1048576,
-          "sha256": "967c0b973c3f0b0ad8790b7f7ff8c9cc55039b10f4ae09102bfabad4b4b83a84"
+          "sha256": "0"
         },
         {
           "index": 18,
           "offset": 364716096,
           "elapsed_ms": 807.0797079999465,
           "bytes": 1048576,
-          "sha256": "45a2e5b9cd36c931648ac73a52de0a4163c1ede4afcec0ba189bc137c5dcf7cf"
+          "sha256": "0"
         },
         {
           "index": 19,
           "offset": 384978101,
           "elapsed_ms": 675.8839169924613,
           "bytes": 1048576,
-          "sha256": "f6a84f3c133ec2b25496d61d854134ae41d9056dc290eab80eb94deb6b34cbe2"
+          "sha256": "0"
         },
         {
           "index": 20,
           "offset": 405240107,
           "elapsed_ms": 626.3022089842707,
           "bytes": 1048576,
-          "sha256": "3eadf8bcbb025c7b9e74fe87f2a3223f5ffebf29f79624a0ae533a490079109f"
+          "sha256": "0"
         }
       ]
     },
@@ -1854,7 +1854,7 @@
         "bytes": 268435456,
         "elapsed_ms": 26779.995499993674,
         "mib_per_sec": 9.559374272488599,
-        "sha256": "3fe720a7842f33b68c5b6b9649f1dea54bbff8da83d2dacce6bd05742ef73f0f",
+        "sha256": "0",
         "intervals": [
           {
             "end_mib": 8,
@@ -2049,140 +2049,140 @@
           "offset": 20262005,
           "elapsed_ms": 1349.1027500131167,
           "bytes": 1048576,
-          "sha256": "0e4f9b2b454c03c9a3b6dfaf2ab62767df183098a8b30882851972328e6ab20c"
+          "sha256": "0"
         },
         {
           "index": 2,
           "offset": 40524010,
           "elapsed_ms": 732.5477079721168,
           "bytes": 1048576,
-          "sha256": "02c4f828ffed76d1c2ebf5655c7ef5c6e74daba79f8c2f8447429b571c574346"
+          "sha256": "0"
         },
         {
           "index": 3,
           "offset": 60786016,
           "elapsed_ms": 551.4843339915387,
           "bytes": 1048576,
-          "sha256": "9ff846d1edfb3ca84f33bfb940d2bc623b4680135c3bbf762678fd58ee677352"
+          "sha256": "0"
         },
         {
           "index": 4,
           "offset": 81048021,
           "elapsed_ms": 1010.8422499906737,
           "bytes": 1048576,
-          "sha256": "1e84244eee9fcc4f0a9003a04521bb9a54766ea67914fdacf2457981457b5840"
+          "sha256": "0"
         },
         {
           "index": 5,
           "offset": 101310026,
           "elapsed_ms": 620.6077090173494,
           "bytes": 1048576,
-          "sha256": "6bc2baa36b4674d34f35c45e9988cef675fb4e23b4aac4e483c3f04b5282b56e"
+          "sha256": "0"
         },
         {
           "index": 6,
           "offset": 121572032,
           "elapsed_ms": 595.5891250050627,
           "bytes": 1048576,
-          "sha256": "ae139d99e5572732c4fad8cd4ef82d4454c4e4db9317758b7a5ff87976bdaf83"
+          "sha256": "0"
         },
         {
           "index": 7,
           "offset": 141834037,
           "elapsed_ms": 670.5083340057172,
           "bytes": 1048576,
-          "sha256": "4625432f24dd211acc6af0757132ccd3ff2ad7dc3e15d671d2b87e133d551905"
+          "sha256": "0"
         },
         {
           "index": 8,
           "offset": 162096042,
           "elapsed_ms": 755.7956249802373,
           "bytes": 1048576,
-          "sha256": "7a920952251d0accdd4bdd99f60386e02eb88ac7472adb9840c6d83d7ff11ca5"
+          "sha256": "0"
         },
         {
           "index": 9,
           "offset": 182358048,
           "elapsed_ms": 851.5847079979721,
           "bytes": 1048576,
-          "sha256": "e7a56c2fcb69d91612174273dcce096816f2850f951cc28ce70d1bc5c41f585e"
+          "sha256": "0"
         },
         {
           "index": 10,
           "offset": 202620053,
           "elapsed_ms": 654.0250419930089,
           "bytes": 1048576,
-          "sha256": "34ddeee147fcc49a4ed516b2d75a7aa06d4a32fd28a2c54d3920976e6e4c48a8"
+          "sha256": "0"
         },
         {
           "index": 11,
           "offset": 222882058,
           "elapsed_ms": 718.4514580003452,
           "bytes": 1048576,
-          "sha256": "17586e079481c0321f2f810a9a82b76525425e372c0983e6b1126f3c9adfa352"
+          "sha256": "0"
         },
         {
           "index": 12,
           "offset": 243144064,
           "elapsed_ms": 702.702540991595,
           "bytes": 1048576,
-          "sha256": "872ed9350b89fe4500b2b8c9eee9b06f1c56a6bf420392d25b63825f352f3dc9"
+          "sha256": "0"
         },
         {
           "index": 13,
           "offset": 263406069,
           "elapsed_ms": 916.2108330056071,
           "bytes": 1048576,
-          "sha256": "38b7c47826c07261b01a18d9b8fcc8b721a29b07fe4359c7ce9b3855be91fb7d"
+          "sha256": "0"
         },
         {
           "index": 14,
           "offset": 283668074,
           "elapsed_ms": 691.9444579980336,
           "bytes": 1048576,
-          "sha256": "dfd1ea7cfd59c805e8b2c322529193e37c267b5398f635a103f20f41516022d4"
+          "sha256": "0"
         },
         {
           "index": 15,
           "offset": 303930080,
           "elapsed_ms": 695.8419590082485,
           "bytes": 1048576,
-          "sha256": "6e8ae9e8037217d020770ca95bffbee54a2759d1ad8d0f2920a85e8bf2bc8d08"
+          "sha256": "0"
         },
         {
           "index": 16,
           "offset": 324192085,
           "elapsed_ms": 643.8447079854086,
           "bytes": 1048576,
-          "sha256": "ce14b6003f3190551fa2218cb35a9f9ddfbfd3feeccf207ea06752c04e81d414"
+          "sha256": "0"
         },
         {
           "index": 17,
           "offset": 344454090,
           "elapsed_ms": 726.579792011762,
           "bytes": 1048576,
-          "sha256": "967c0b973c3f0b0ad8790b7f7ff8c9cc55039b10f4ae09102bfabad4b4b83a84"
+          "sha256": "0"
         },
         {
           "index": 18,
           "offset": 364716096,
           "elapsed_ms": 677.4922079930548,
           "bytes": 1048576,
-          "sha256": "45a2e5b9cd36c931648ac73a52de0a4163c1ede4afcec0ba189bc137c5dcf7cf"
+          "sha256": "0"
         },
         {
           "index": 19,
           "offset": 384978101,
           "elapsed_ms": 630.6655410153326,
           "bytes": 1048576,
-          "sha256": "f6a84f3c133ec2b25496d61d854134ae41d9056dc290eab80eb94deb6b34cbe2"
+          "sha256": "0"
         },
         {
           "index": 20,
           "offset": 405240107,
           "elapsed_ms": 674.8682080069557,
           "bytes": 1048576,
-          "sha256": "3eadf8bcbb025c7b9e74fe87f2a3223f5ffebf29f79624a0ae533a490079109f"
+          "sha256": "0"
         }
       ]
     }
@@ -2192,11 +2192,11 @@
     "reason": "Unbatched tail caused extra short requests; all initial full rounds and interrupted exploratory samples retained separately"
   },
   "binary_sha256": {
-    "candidate": "8a1e9a3ced6df2cbfa4328674835ab7da78ac0bdaede9baa1b6fb9417ef64ba9",
-    "control": "73c76b545c95d0959055e1a2f171ce4fb6c21f899adef3f367881d96d5281973"
+    "candidate": "0",
+    "control": "0"
   },
-  "private_raw_root": "/private/tmp/qrypt-sliding-window/batched",
-  "private_runner": "/private/tmp/qrypt-sliding-window/batched/sliding-bench.py",
+  "private_raw_root": "/tmp/qrypt-prefetch/batched",
+  "private_runner": "/tmp/qrypt-prefetch/batched/sliding-bench.py",
   "limits": [
     "Mounted completion is not player decode/render time or literal CDN TTFB",
     "Cold clearing resets stage/session history: initial small FUSE reads become sequential within each point",
@@ -2221,20 +2221,20 @@
   },
   "decision": "Keep the requested scheduling architecture and existing driver defaults; no proven throughput gain or stable maximum-bandwidth claim. Final sequential request counts match the control; per-round latency/throughput noise exceeds original acceptance in some cases, so tasks 6.2/6.3 stay open.",
   "measured_source_sha256": {
-    "pkg/readbudget/scheduler.go": "50408250cd3e1997872b13387e0d57d505722ccb7889d75f0f1085b50626a9c7",
-    "pkg/vfs/read/reader.go": "90e6644e1c07dcfc3e28efb1b31544df8e54e760d6b37fa770823b60b4e61535",
-    "pkg/vfs/read/state.go": "4b7538b139edb64bf393d4ff43c3be7ceb9bac03ab2bd60ca0b24695fd0d0703",
-    "pkg/vfs/read/scope.go": "7ca2d8a0e4f101acd1c00ba3f52edec96c0eb694f7252870d6ef9f4686f09797",
-    "pkg/vfs/read/prefetch_session.go": "e49cc130f0adbcdcb792c08765d67659af72dbbccdf0d9f149879828a2b2de2a",
-    "pkg/drivers/quark/observability.go": "fa32fcbcb61bd262adeb0940221f75f276f06f0711f20a45cdee3e20edfb8eda"
+    "pkg/readbudget/scheduler.go": "0",
+    "pkg/vfs/read/reader.go": "0",
+    "pkg/vfs/read/state.go": "0",
+    "pkg/vfs/read/scope.go": "0",
+    "pkg/vfs/read/prefetch_session.go": "0",
+    "pkg/drivers/quark/observability.go": "0"
   },
   "final_source_sha256": {
-    "pkg/readbudget/scheduler.go": "50408250cd3e1997872b13387e0d57d505722ccb7889d75f0f1085b50626a9c7",
-    "pkg/vfs/read/reader.go": "d8372c40b06bcdb72877ae3447e03022b49e7cb77ad4f79bf71a417519d41565",
-    "pkg/vfs/read/state.go": "4b7538b139edb64bf393d4ff43c3be7ceb9bac03ab2bd60ca0b24695fd0d0703",
-    "pkg/vfs/read/scope.go": "7ca2d8a0e4f101acd1c00ba3f52edec96c0eb694f7252870d6ef9f4686f09797",
-    "pkg/vfs/read/prefetch_session.go": "201da260a9c196a79fcff4cdd080959b839766077abfd714d99859953b71ca01",
-    "pkg/drivers/quark/observability.go": "fa32fcbcb61bd262adeb0940221f75f276f06f0711f20a45cdee3e20edfb8eda"
+    "pkg/readbudget/scheduler.go": "0",
+    "pkg/vfs/read/reader.go": "0",
+    "pkg/vfs/read/state.go": "0",
+    "pkg/vfs/read/scope.go": "0",
+    "pkg/vfs/read/prefetch_session.go": "0",
+    "pkg/drivers/quark/observability.go": "0"
   },
   "post_measurement_change": "Restore merged-window shifting for callers without a session controller and ReadStream after full-CI regression. The measured FUSE session controller calls the bounded helper with the same horizon, batching and execution; no driver default changed. Related VFS race rerun and full CI cover final code.",
   "verification": {
@@ -2242,10 +2242,10 @@
     "gofmt": "all changed Go files formatted with current module GOROOT gofmt; -l empty",
     "targeted_race": "drive, readbudget, vfs/read, crypt passed; five session stress rounds passed; final unhinted-window VFS race passed three rounds",
     "full_local_ci": {
-      "command": "GOCACHE=/private/tmp/qrypt-review-go-cache bash scripts/ci/check-all.sh",
+      "command": "GOCACHE=/tmp/qrypt-review-cache bash scripts/ci/check-all.sh",
       "exit_code": 0,
       "marker": "== local CI check passed ==",
-      "log": "/private/tmp/qrypt-sliding-window/ci-verified.log",
+      "log": "/tmp/qrypt-prefetch/ci-verified.log",
       "coverage": [
         "static",
         "functional",

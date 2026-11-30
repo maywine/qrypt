@@ -9,6 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	testclock "github.com/yinzhenyu/qrypt/pkg/clock"
 	"github.com/yinzhenyu/qrypt/pkg/drive"
 	"go.uber.org/goleak"
 )
@@ -172,19 +173,30 @@ func TestReaderReadTricklingBodyHitsTotalCap(t *testing.T) {
 }
 
 func TestReaderWindowWaitersShareTimeoutError(t *testing.T) {
-	reader, _, driver := newTimeoutScenarioReader(t, 4<<20, drive.ReadBehavior{
+	clk := fakeClockForTest()
+	reader, state, driver := newTimeoutScenarioReader(t, 4<<20, drive.ReadBehavior{
 		BodyFunc: func(ctx context.Context, _ []byte) io.ReadCloser {
 			return &stalledReadBody{ctx: ctx}
 		},
 	})
-	ctx := WithoutReadPrefetch(context.Background())
+	ctx := drive.WithClock(WithoutReadPrefetch(context.Background()), clk)
 	errs := make(chan error, 3)
 	for i := 0; i < 3; i++ {
 		go func() {
 			errs <- readError(t, reader, ctx, 0, ChunkSize)
 		}()
 	}
-	deadline := time.After(3 * time.Second)
+	// All three readers must join one shared window load before its idle
+	// timeout fires; letting them race the 50ms wall clock made the call count
+	// depend on scheduler load.
+	waitForWindowWaiters(t, state.windows, 3)
+	// Fire the stalled attempt's idle timeout and then the drive-layer replay's
+	// timeout on the fake clock, so the shared-load outcome is deterministic.
+	for attempt := 0; attempt < 2; attempt++ {
+		waitForPendingTimer(t, clk)
+		clk.Advance(reader.profile.Fetch.Idle + time.Millisecond)
+	}
+	deadline := time.After(5 * time.Second)
 	for i := 0; i < 3; i++ {
 		select {
 		case err := <-errs:
@@ -195,12 +207,48 @@ func TestReaderWindowWaitersShareTimeoutError(t *testing.T) {
 			t.Fatal("waiters did not return after the loader timed out")
 		}
 	}
-	if calls := driver.ReadStats().Calls; calls != fetchTimeoutAttempts {
-		t.Fatalf("driver calls = %d, want the waiters to share one load (one retry)", calls)
+	// One joined load: the idle-stall attempt and its drive-layer replay.
+	if calls := driver.ReadStats().Calls; calls != 2 {
+		t.Fatalf("driver calls = %d, want the waiters to share one load (attempt plus replay)", calls)
 	}
 }
 
-func TestReaderRetriesTimedOutFetchOnce(t *testing.T) {
+// waitForWindowWaiters blocks until one window load reports want waiters.
+func waitForWindowWaiters(t *testing.T, windows *windowState, want int) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		windows.mu.Lock()
+		joined := false
+		for _, load := range windows.loads {
+			if load.waiters >= want {
+				joined = true
+				break
+			}
+		}
+		windows.mu.Unlock()
+		if joined {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %d window waiters", want)
+}
+
+// waitForPendingTimer blocks until the fake clock holds a timer to fire.
+func waitForPendingTimer(t *testing.T, clk *testclock.Fake) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if clk.Pending() > 0 {
+			return
+		}
+		time.Sleep(100 * time.Microsecond)
+	}
+	t.Fatal("no fetch timer registered on the fake clock")
+}
+
+func TestReadPathReplaysTimedOutFetchOnce(t *testing.T) {
 	var calls atomic.Int32
 	reader, _, _ := newTimeoutScenarioReader(t, 4<<20, drive.ReadBehavior{
 		BodyFunc: func(ctx context.Context, data []byte) io.ReadCloser {
@@ -219,7 +267,7 @@ func TestReaderRetriesTimedOutFetchOnce(t *testing.T) {
 	}
 }
 
-func TestReaderRetryExhaustionFailsWholeWindow(t *testing.T) {
+func TestTimedOutReplayExhaustionFailsWindow(t *testing.T) {
 	reader, _, driver := newTimeoutScenarioReader(t, 4<<20, drive.ReadBehavior{
 		BodyFunc: func(ctx context.Context, _ []byte) io.ReadCloser {
 			return &stalledReadBody{ctx: ctx}
@@ -229,24 +277,17 @@ func TestReaderRetryExhaustionFailsWholeWindow(t *testing.T) {
 	if !drive.IsFetchTimeout(err) {
 		t.Fatalf("read error = %v, want a fetch timeout", err)
 	}
-	if calls := driver.ReadStats().Calls; calls != fetchTimeoutAttempts {
-		t.Fatalf("driver calls = %d, want %d", calls, fetchTimeoutAttempts)
+	if calls := driver.ReadStats().Calls; calls != 2 {
+		t.Fatalf("driver calls = %d, want the drive-layer attempt plus its replay", calls)
 	}
 }
 
 func waitPrefetchDone(t *testing.T, state *State) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for {
+	waitState(t, state, "prefetch to finish", func() bool {
 		windows, prefetches, _ := state.RuntimeStats()
-		if windows == 0 && prefetches == 0 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("prefetch did not finish: windows=%d prefetches=%d", windows, prefetches)
-		}
-		time.Sleep(time.Millisecond)
-	}
+		return windows == 0 && prefetches == 0
+	})
 }
 
 func TestPrefetchTimeoutIsSilentAndCounted(t *testing.T) {
@@ -358,9 +399,9 @@ func TestForegroundReadTakesOverTimedOutPrefetch(t *testing.T) {
 	var calls atomic.Int32
 	reader, state, driver := newTimeoutScenarioReader(t, 4<<20, drive.ReadBehavior{
 		BodyFunc: func(ctx context.Context, data []byte) io.ReadCloser {
-			// The prefetch burns its original attempt and its retry; the
+			// The prefetch spends its drive-layer attempt and replay; the
 			// foreground read that takes over then succeeds.
-			if calls.Add(1) <= fetchTimeoutAttempts {
+			if calls.Add(1) <= 2 {
 				return &stalledReadBody{ctx: ctx}
 			}
 			return io.NopCloser(bytes.NewReader(data))

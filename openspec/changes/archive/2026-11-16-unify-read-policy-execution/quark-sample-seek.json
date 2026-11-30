@@ -2,8 +2,8 @@
   "date": "2026-11-15",
   "baseline_commit": "4574fb7",
   "toolchain": "go1.27.4 darwin/arm64",
-  "file": "/quark-encrypt/影视飓风样片.mp4",
-  "plaintext_file_bytes": 406288683,
+  "file": "/quark-encrypt/sample.mp4",
+  "plaintext_file_bytes": 0,
   "seek_bytes": 1048576,
   "measurement_environment": {
     "os": "macOS arm64",
@@ -17,83 +17,83 @@
   "range_hashes": [
     {
       "offset": 20262005,
-      "sha256": "0e4f9b2b454c03c9a3b6dfaf2ab62767df183098a8b30882851972328e6ab20c"
+      "sha256": "0"
     },
     {
       "offset": 40524010,
-      "sha256": "02c4f828ffed76d1c2ebf5655c7ef5c6e74daba79f8c2f8447429b571c574346"
+      "sha256": "0"
     },
     {
       "offset": 60786016,
-      "sha256": "9ff846d1edfb3ca84f33bfb940d2bc623b4680135c3bbf762678fd58ee677352"
+      "sha256": "0"
     },
     {
       "offset": 81048021,
-      "sha256": "1e84244eee9fcc4f0a9003a04521bb9a54766ea67914fdacf2457981457b5840"
+      "sha256": "0"
     },
     {
       "offset": 101310026,
-      "sha256": "6bc2baa36b4674d34f35c45e9988cef675fb4e23b4aac4e483c3f04b5282b56e"
+      "sha256": "0"
     },
     {
       "offset": 121572032,
-      "sha256": "ae139d99e5572732c4fad8cd4ef82d4454c4e4db9317758b7a5ff87976bdaf83"
+      "sha256": "0"
     },
     {
       "offset": 141834037,
-      "sha256": "4625432f24dd211acc6af0757132ccd3ff2ad7dc3e15d671d2b87e133d551905"
+      "sha256": "0"
     },
     {
       "offset": 162096042,
-      "sha256": "7a920952251d0accdd4bdd99f60386e02eb88ac7472adb9840c6d83d7ff11ca5"
+      "sha256": "0"
     },
     {
       "offset": 182358048,
-      "sha256": "e7a56c2fcb69d91612174273dcce096816f2850f951cc28ce70d1bc5c41f585e"
+      "sha256": "0"
     },
     {
       "offset": 202620053,
-      "sha256": "34ddeee147fcc49a4ed516b2d75a7aa06d4a32fd28a2c54d3920976e6e4c48a8"
+      "sha256": "0"
     },
     {
       "offset": 222882058,
-      "sha256": "17586e079481c0321f2f810a9a82b76525425e372c0983e6b1126f3c9adfa352"
+      "sha256": "0"
     },
     {
       "offset": 243144064,
-      "sha256": "872ed9350b89fe4500b2b8c9eee9b06f1c56a6bf420392d25b63825f352f3dc9"
+      "sha256": "0"
     },
     {
       "offset": 263406069,
-      "sha256": "38b7c47826c07261b01a18d9b8fcc8b721a29b07fe4359c7ce9b3855be91fb7d"
+      "sha256": "0"
     },
     {
       "offset": 283668074,
-      "sha256": "dfd1ea7cfd59c805e8b2c322529193e37c267b5398f635a103f20f41516022d4"
+      "sha256": "0"
     },
     {
       "offset": 303930080,
-      "sha256": "6e8ae9e8037217d020770ca95bffbee54a2759d1ad8d0f2920a85e8bf2bc8d08"
+      "sha256": "0"
     },
     {
       "offset": 324192085,
-      "sha256": "ce14b6003f3190551fa2218cb35a9f9ddfbfd3feeccf207ea06752c04e81d414"
+      "sha256": "0"
     },
     {
       "offset": 344454090,
-      "sha256": "967c0b973c3f0b0ad8790b7f7ff8c9cc55039b10f4ae09102bfabad4b4b83a84"
+      "sha256": "0"
     },
     {
       "offset": 364716096,
-      "sha256": "45a2e5b9cd36c931648ac73a52de0a4163c1ede4afcec0ba189bc137c5dcf7cf"
+      "sha256": "0"
     },
     {
       "offset": 384978101,
-      "sha256": "f6a84f3c133ec2b25496d61d854134ae41d9056dc290eab80eb94deb6b34cbe2"
+      "sha256": "0"
     },
     {
       "offset": 405240107,
-      "sha256": "3eadf8bcbb025c7b9e74fe87f2a3223f5ffebf29f79624a0ae533a490079109f"
+      "sha256": "0"
     }
   ],
   "hash_mismatches": 0,
@@ -3613,11 +3613,11 @@
   },
   "commands": {
     "direct": [
-      "/private/tmp/qrypt-quark-sample/uncached-<version>",
+      "/tmp/qrypt-bench/uncached-<version>",
       "--config",
-      "/private/tmp/qrypt-quark-sample/config.toml",
+      "/tmp/qrypt-bench/config.toml",
       "--out",
-      "/private/tmp/qrypt-quark-sample/direct-<version>-<round>.json"
+      "/tmp/qrypt-bench/direct-<version>-<round>.json"
     ],
     "mounted": [
       "qrypt",
@@ -3631,7 +3631,7 @@
       "--mount-point",
       "<isolated-mount>",
       "--path",
-      "/影视飓风样片.mp4",
+      "/sample.mp4",
       "--pattern",
       "seek",
       "--seek-count",

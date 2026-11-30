@@ -2,7 +2,7 @@
 
 - 分支：fix-remain-issue；commit：4574fb7。
 - 开始时除本 change 未跟踪目录外，工作区干净；既有修复作为已提交基线保留。
-- 模块 toolchain：Go 1.27.4。隔离构建缓存：/private/tmp/qrypt-review-go-cache。
+- 模块 toolchain：Go 1.27.4。隔离构建缓存：/tmp/qrypt-review-cache。
 - 本方案允许策略 Go/TOML/诊断 JSON 破坏性迁移；Driver.Read、字节、加密和磁盘缓存契约不变。
 
 ## 迁移清单

@@ -26,14 +26,14 @@
 - 当前 change 与 `optimize-seek-read-profiles`、`add-read-part-size` 均通过严格 OpenSpec 校验；`git diff --check HEAD` 通过。
 - skill 通过 `skill-creator/scripts/quick_validate.py`；链接、命令示例语法和旧接口残留检查通过。本次补齐 skill 后，`go build ./...` 及 CLI debug、config、contracttest 三包测试再次通过。
 
-可复查本地日志位于 `/private/tmp/qrypt-read-test-final.log`、`/private/tmp/qrypt-read-test-last.log`、`/private/tmp/qrypt-read-plan-check.log`、`/private/tmp/qrypt-read-race-final.log`、`/private/tmp/qrypt-read-vfs-race.log`、`/private/tmp/qrypt-core-read-tests-final.log` 和 `/private/tmp/qrypt-read-ci-final.log`。这些临时日志未纳入仓库。
+可复查本地日志位于 `/tmp/qrypt-read-test-final.log`、`/tmp/qrypt-read-test-last.log`、`/tmp/qrypt-read-plan-check.log`、`/tmp/qrypt-read-race-final.log`、`/tmp/qrypt-read-vfs-race.log`、`/tmp/qrypt-core-read-tests-final.log` 和 `/tmp/qrypt-read-ci-final.log`。这些临时日志未纳入仓库。
 
 ## 后续验收状态
 
 - **3.3 已完成**：原目录写入限制已解除；重配置及读取源生命周期验证通过。预算一的空闲预取、取消、重复关闭和释放测试保持通过。
-- **6.2 / 6.3 未完成**：已使用真实 Quark 的 324,213,537 字节现有文件开展只读 seek 验证，复现并修复上面的 body 关闭与预取形状问题。脱敏逐点数值保存在本地 `live-read-regressions.json`，失败样本不作为延迟分位数验收。最终修复后的 20 点、冷/热缓存、每点 1 MiB 测量仍未在客户端 600 秒边界内完成，未取得完整报告；不能声称性能问题已解决。用户随后明确指定 `quark-encrypt/影视飓风样片.mp4`，后续同文件验证见下节。没有完成三后端三轮交替对照；Koofr 与 p123 目录读取成功，但尚未完成它们的性能对照。v0.6.1 原版 probe 不支持现有文件 `--path`，旧版对照需使用统一的外部只读测量方法，不能混用不同文件和缓存条件下的结果。
+- **6.2 / 6.3 未完成**：已使用真实 Quark 的 样例文件大小已脱敏现有文件开展只读 seek 验证，复现并修复上面的 body 关闭与预取形状问题。脱敏逐点数值保存在本地 `live-read-regressions.json`，失败样本不作为延迟分位数验收。最终修复后的 20 点、冷/热缓存、每点 1 MiB 测量仍未在客户端 600 秒边界内完成，未取得完整报告；不能声称性能问题已解决。用户随后明确指定 `quark-encrypt/sample.mp4`，后续同文件验证见下节。没有完成三后端三轮交替对照；Koofr 与 p123 目录读取成功，但尚未完成它们的性能对照。v0.6.1 原版 probe 不支持现有文件 `--path`，旧版对照需使用统一的外部只读测量方法，不能混用不同文件和缓存条件下的结果。
 - **Quark 参数按用户要求参考旧版调整**：bulk 窗口由 8 MiB 改回 4 MiB，Sequential 从固定 8 MiB ×4 改为内建自适应。三流、8 MiB 分片上限、4 MiB 并行阈值和 30/90 秒 idle/total 保持。新接口必须保留有界文件预算，改为 7，容纳最多四个预取与配置的三个前台工作流；旧版没有对应的统一文件预算，因此不声称完全等价。4 MiB 窗口小于分片上限，实际仍为单任务。该调整来自用户明确要求，不能视为三后端性能验收已通过。
-- **6.5 已完成**：此次恢复在 Go 1.27.4 下按默认并发运行未修改的完整 `scripts/ci/check-all.sh` 已通过，包括 fast、race、VFS stability 和 localfs smoke，退出码 0 且输出 `== local CI check passed ==`。真实读取修复后的通过日志为 `/private/tmp/qrypt-read-ci-livefix.log`；最终快照再次检查的日志为 `/private/tmp/qrypt-read-ci-resume-final.log`。未提交。
+- **6.5 已完成**：此次恢复在 Go 1.27.4 下按默认并发运行未修改的完整 `scripts/ci/check-all.sh` 已通过，包括 fast、race、VFS stability 和 localfs smoke，退出码 0 且输出 `== local CI check passed ==`。真实读取修复后的通过日志为 `/tmp/qrypt-read-ci-livefix.log`；最终快照再次检查的日志为 `/tmp/qrypt-read-ci-resume-final.log`。未提交。
 
 本 change 仍保持进行中，不归档、不发布性能结论。
 
@@ -41,13 +41,13 @@
 
 - `TestSourceFetchValidatesBeforeClosingCompletedBody`：修复前精确长度 body 在 EOF 确认时返回 closed-pipe；修复后精确内容一次请求成功，超量 body 仍拒绝，截断仍仅重试一次。
 - `TestParallelForegroundCanTakeOverSingleStreamPrefetch`：四个预取占满预算时，修复前前台超时；修复后在有界等待后接管同会话预取，正确返回且不超预算。
-- 最新六包 race（drive、vfs/read、readbudget、crypt、Quark、core）通过，日志 `/private/tmp/qrypt-read-takeover-race.log`；重配置三次 race 日志 `/private/tmp/qrypt-read-reload-resume.log`。
+- 最新六包 race（drive、vfs/read、readbudget、crypt、Quark、core）通过，日志 `/tmp/qrypt-read-takeover-race.log`；重配置三次 race 日志 `/tmp/qrypt-read-reload-resume.log`。
 - 原先 home/macFUSE 环境阻塞已不再复现；旧失败日志仅为历史证据，不代表当前 CI 状态。
-- 本次创建的独立 Quark 测试挂载已卸载；未修改远端文件，未停止用户原有进程。原始诊断和配置留在仅本地可访问的 `/private/tmp/qrypt-policy-acceptance`，仓库仅保存结论摘要，逐点数值仅留本地。
+- 本次创建的独立 Quark 测试挂载已卸载；未修改远端文件，未停止用户原有进程。原始诊断和配置留在仅本地可访问的 `/tmp/qrypt-policy-acceptance`，仓库仅保存结论摘要，逐点数值仅留本地。
 
-## 影视飓风样片 seek 复测（2026-11-15）
+## sample seek 复测（2026-11-15）
 
-目标为 `/quark-encrypt/影视飓风样片.mp4`，明文大小 406,288,683 字节；只读、不修改远端内容。每轮固定 20 个偏移，每点读满 1 MiB；原始结果留在仅本地可访问的 `/private/tmp/qrypt-quark-sample`，逐点数值仅留本地 `quark-sample-seek.json`，仓库保留以下汇总。
+目标为 `/quark-encrypt/sample.mp4`，明文大小 样例文件大小已脱敏；只读、不修改远端内容。每轮固定 20 个偏移，每点读满 1 MiB；原始结果留在仅本地可访问的 `/tmp/qrypt-bench`，逐点数值仅留本地 `quark-sample-seek.json`，仓库保留以下汇总。
 
 - **完全绕过读取缓存**：候选经挂载持有的 `ReadSource.Fetch` 和加密包装驱动读取明文，不经过 VFS 热缓存、持久缓存或 OS 文件缓存。v0.6.1 和实施基线没有新源接口，使用相同加密包装驱动的 `Driver.Read`，读满并校验长度。三版本各三轮、每轮 20 点，共 180 个成功样本；同偏移 SHA-256 全部一致。该层测试不执行交互阶段窗口与预取，不能用它证明默认策略变更的收益。
 - 完全无缓存读满 1 MiB 的合并 P50/P95：v0.6.1 为 216.3/732.0 ms，实施基线为 227.5/439.4 ms，候选为 303.9/716.9 ms。保留启动慢样本，不据此宣称已恢复旧版性能；候选中位数仍较慢，三轮尾延迟波动明显。这些数值不是播放器首帧或 CDN 首字节时间。
@@ -55,7 +55,7 @@
 - 修复测量误判：macFUSE 将读取拆为 16 KiB 请求，有限诊断环会淘汰覆盖起始偏移的记录。现在保留原起始偏移匹配字段，另用与目标区间重叠的已完成 VFS read 证明测量经过挂载；不接受单独的预取记录或区间外请求。回归测试及 contracttest/Quark race 通过。调整前控制也仅同步该测量修复，默认策略保持原值；构建覆盖留在本地，不改写项目代码来切换对照。
 - 候选三轮、60 个 mounted cold seek 全部成功，合并 P50/P95 为 3.61/4.04 秒；采用标准中位数计算。调整前第一轮 20 点成功，P50/P95 为 4.06/4.21 秒；第二轮在 600 秒客户端边界超时，没有完整报告；第三轮首点读了约 43 秒后 EIO、零交付字节。这两轮失败单列，不混入延迟分位数。因此旧配置对照不完整，不能声称重复验证了提速或性能恢复。保留的 `wait_window_bypass` 事件中位数约 3001 ms，与 `prefetchWaitBudget = 3s` 一致，说明恢复配置后仍有前台等待未完成预取的代价。诊断环不包含完整请求历史，不能推算准确下载放大或总在途峰值。
 
-本轮参数与测量修复后的 Quark、drive、vfs/read、contracttest 定向测试通过，Quark/contracttest race 通过；Go 1.27.4 下未修改的完整 `scripts/ci/check-all.sh` 再次退出 0 并输出 `== local CI check passed ==`，包括 fast、race、VFS stability 与 localfs smoke；日志 `/private/tmp/qrypt-quark-sample/ci.log`，本轮未提交。
+本轮参数与测量修复后的 Quark、drive、vfs/read、contracttest 定向测试通过，Quark/contracttest race 通过；Go 1.27.4 下未修改的完整 `scripts/ci/check-all.sh` 再次退出 0 并输出 `== local CI check passed ==`，包括 fast、race、VFS stability 与 localfs smoke；日志 `/tmp/qrypt-bench/ci.log`，本轮未提交。
 
 本轮未测连续下载与另外两个后端，也没有完成播放器播放验收；6.2/6.3 继续未完成。默认参数已修改，性能恢复尚不能宣布。
 
@@ -77,7 +77,7 @@ v0.6.1 只增加本地测量 overlay：调用原有清缓存方法的端点和�
 
 因果对照采用两个交错轮次、每臂每轮 20 点：正常策略读满 1 MiB 的 P50 分别为 2993.0/3651.9 ms，临时关闭 `Interactive.Sequential.Prefetch` 后为 580.0/1646.4 ms；两轮该臂都没有窗口等待。正常策略每轮从包装驱动读入约 570.57/435.76 MiB 明文，关闭该预取后均约 29.98 MiB，每轮有用交付仍为 20 MiB。另一个只读头部 16 KiB 的控制臂，两轮 P50 为 265.8/263.2 ms，没有窗口等待。这些结果支持“大预取及整窗交付门槛拖慢小范围读取”的定位，不代表禁用预取能满足持续播放或下载需求。
 
-共保留 223 个完成样本（正式对照含旧版第三轮的 3 个慢点），相同偏移及长度的 SHA-256 无差异；旧版第三轮被取消的第四点不计为完成样本。两轮诊断对照的云端延迟仍有漂移，因此保留逐轮分布，不用单个合并数值替代它们。回归测试覆盖未完成窗口的进度快照和前台等待/回退关联，drive、vfs/read、diagnostics 的 race 通过。最终 Go 1.27.4 默认并发完整本地 CI 退出 0 并输出 `== local CI check passed ==`，日志 `/private/tmp/qrypt-quark-sample/trace-ci-verified.log`。随后仅补充本段证据和脱敏 JSON，没有修改 Go 代码。
+共保留 223 个完成样本（正式对照含旧版第三轮的 3 个慢点），相同偏移及长度的 SHA-256 无差异；旧版第三轮被取消的第四点不计为完成样本。两轮诊断对照的云端延迟仍有漂移，因此保留逐轮分布，不用单个合并数值替代它们。回归测试覆盖未完成窗口的进度快照和前台等待/回退关联，drive、vfs/read、diagnostics 的 race 通过。最终 Go 1.27.4 默认并发完整本地 CI 退出 0 并输出 `== local CI check passed ==`，日志 `/tmp/qrypt-bench/trace-ci-verified.log`。随后仅补充本段证据和脱敏 JSON，没有修改 Go 代码。
 
 本次所有独立测试挂载和进程均已退出；临时凭据配置、运行状态及二进制已删除，原始结果和日志留在受限本地目录；没有停止或重启其他 Qrypt 实例。未提交。
 
@@ -89,7 +89,7 @@ v0.6.1 只增加本地测量 overlay：调用原有清缓存方法的端点和�
 
 新增故障与并发测试覆盖：预算一首块早于阻塞尾部交付、两个前台会话共用同一首块、尾部空/短响应与 idle 的后缀重试、重试耗尽、total、主动取消、超长、Close 错误、未知大小，以及真实加密认证失败不发布坏块。相关 drive/read/diagnostics/crypt race 测试通过，普通窗口读取既有测试通过。
 
-真实挂载使用同一 `quark-encrypt/影视飓风样片.mp4`（406288683 明文字节），原整窗实现为控制组（四个生产文件的 Go overlay），其余默认与日志相同。三轮交替控制/新实现，每组每轮 20 个固定偏移，每点等待预取空闲、清除 VFS 状态、新建只读 FD，禁用 durable cache 并使用 F_NOCACHE；一次 1 MiB pread 内仍会复用刚取得的热块。三轮 120 次 seek 和六次 32 MiB 连读全部成功，对应偏移/长度哈希零差异。所有云测量均在本次完整 CI 之前进行。
+真实挂载使用同一 `quark-encrypt/sample.mp4`（0 明文字节），原整窗实现为控制组（四个生产文件的 Go overlay），其余默认与日志相同。三轮交替控制/新实现，每组每轮 20 个固定偏移，每点等待预取空闲、清除 VFS 状态、新建只读 FD，禁用 durable cache 并使用 F_NOCACHE；一次 1 MiB pread 内仍会复用刚取得的热块。三轮 120 次 seek 和六次 32 MiB 连读全部成功，对应偏移/长度哈希零差异。所有云测量均在本次完整 CI 之前进行。
 
 | 冷 1 MiB 完成时间 | 整窗控制 | 按块交付 |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ v0.6.1 只增加本地测量 overlay：调用原有清缓存方法的端点和�
 
 脱敏原始样本、计数、运行顺序与代表日志仅保存在本地 `quark-progressive-read.json`，上文保留结果与限制摘要。冷清理重置会话识别，每点先 initial，随后小 FUSE 请求跨块变为 sequential；以上为挂载读取完成时间，不是播放器解码/渲染首帧或 CDN 字面 TTFB。全部隔离测试挂载已停止，临时配置、凭据状态、工作目录和两份测试二进制已移除；保留私有原始日志与重现脚本，用户进程和实际配置未改动。原任务 6.2/6.3 的三后端、完整性能门槛仍未完成。
 
-最终验证：Go 1.27.4、当前 GOROOT gofmt 全部改动 Go 文件且 -l 无输出；未修改的 `GOCACHE=/private/tmp/qrypt-review-go-cache bash scripts/ci/check-all.sh` 默认并发退出 0，输出 `== local CI check passed ==`，包含静态检查、全量功能、race、VFS stability 和 localfs smoke。严格 OpenSpec、相对链接、脱敏 JSON 与 `git diff --check HEAD` 均通过。CI 日志保存在 `/private/tmp/qrypt-quark-sample/progressive-ci-verified.log`；首次静态检查的布尔表达式风格告警已修正，并重新跑完整 CI。未提交或推送。
+最终验证：Go 1.27.4、当前 GOROOT gofmt 全部改动 Go 文件且 -l 无输出；未修改的 `GOCACHE=/tmp/qrypt-review-cache bash scripts/ci/check-all.sh` 默认并发退出 0，输出 `== local CI check passed ==`，包含静态检查、全量功能、race、VFS stability 和 localfs smoke。严格 OpenSpec、相对链接、脱敏 JSON 与 `git diff --check HEAD` 均通过。CI 日志保存在 `/tmp/qrypt-bench/progressive-ci-verified.log`；首次静态检查的布尔表达式风格告警已修正，并重新跑完整 CI。未提交或推送。
 
 ## 播放会话滑动预取（2026-11-16）
 
@@ -118,7 +118,7 @@ v0.6.1 只增加本地测量 overlay：调用原有清缓存方法的端点和�
 
 定向 drive、readbudget、vfs/read、crypt race 通过；会话压力测试连续五轮通过。确定性用例覆盖：预算一在没有新前台读时继续补充、消费滑动与尾部合并、固定深度和原有 warmup 计数、EOF 短尾、外部许可释放通知、多会话隔离、迟到完成、scope/planner 锁顺序、失败/驱逐不循环、空闲清理和完成引用释放。完整 CI 首轮发现无会话调用方的旧窗口平移行为被连带改变；恢复该批次路径后补跑相关 VFS race 三轮并重新运行完整 CI。会话窗口仍严格遵守消费边界；最终 A/B 的 FUSE 会话规划与该修复前相同，artifact 区分实测源哈希与最终源哈希。
 
-同一 Quark 加密样片 406288683 字节，控制组为本轮开始时的按块交付工作树快照（Go overlay），与最终候选交替三轮，每组每轮 20 个固定冷 seek，再从头连续读取 256 MiB。durable cache 全局及挂载关闭，F_NOCACHE，每点等待空闲、清理 VFS 状态并新开只读 FD；点内热块、nonce、元数据、URL 和 CDN 缓存仍可复用。实测不与完整 CI 重叠，全部对应数据哈希一致。
+同一 Quark 加密样片 0 字节，控制组为本轮开始时的按块交付工作树快照（Go overlay），与最终候选交替三轮，每组每轮 20 个固定冷 seek，再从头连续读取 256 MiB。durable cache 全局及挂载关闭，F_NOCACHE，每点等待空闲、清理 VFS 状态并新开只读 FD；点内热块、nonce、元数据、URL 和 CDN 缓存仍可复用。实测不与完整 CI 重叠，全部对应数据哈希一致。
 
 | 轮次 | 控制连续 MiB/s | 滑动连续 MiB/s | 控制 seek P95 ms | 滑动 seek P95 ms |
 | --- | --- | --- | --- | --- |
@@ -130,9 +130,9 @@ v0.6.1 只增加本地测量 overlay：调用原有清缓存方法的端点和�
 
 最初未合并尾部的版本出现一轮 48 次对照 40 次请求，且有连续吞吐回退，已保存在本地 `quark-sliding-prefetch-initial.json`。该文件也保留为修复取消锁序而中断的探索样本，未混入最终代码统计。最终逐点结果仅保存在本地 `quark-sliding-prefetch.json`，上表保留汇总。最终首轮吞吐回退超过 10%，第三轮 seek P95 也超出相对对照的 10% 门槛，不能声称每轮无回退、稳定最大带宽或性能验收通过；单凭这些轮次也不能将所有波动归因于调度或 CDN。保持驱动默认，不发布提速结论，原 6.2/6.3 继续未完成。
 
-15 个本轮独立测试挂载均已停止；临时配置、凭据运行状态、工作目录和三份测试二进制已移除，私有原始日志、overlay 和重现脚本保留在 `/private/tmp/qrypt-sliding-window`。未修改或重启用户正在使用的实例与真实配置，未提交或推送。
+15 个本轮独立测试挂载均已停止；临时配置、凭据运行状态、工作目录和三份测试二进制已移除，私有原始日志、overlay 和重现脚本保留在 `/tmp/qrypt-prefetch`。未修改或重启用户正在使用的实例与真实配置，未提交或推送。
 
-本轮最终验证：Go 1.27.4，当前 GOROOT gofmt 对全部改动 Go 文件格式化后 `-l` 无输出；未修改的 `GOCACHE=/private/tmp/qrypt-review-go-cache bash scripts/ci/check-all.sh` 默认并发退出 0，输出 `== local CI check passed ==`，包括静态、全量功能、race、VFS stability 与 localfs smoke。日志 `/private/tmp/qrypt-sliding-window/ci-verified.log`；首次 fast suite 的旧批次窗口回归已修复并重跑全套。生成文档同步、严格 OpenSpec、相对链接、脱敏 artifact、最终源哈希与 `git diff --check HEAD` 均通过。随后只更新本段、任务和验证元数据，没有修改 Go 代码。
+本轮最终验证：Go 1.27.4，当前 GOROOT gofmt 对全部改动 Go 文件格式化后 `-l` 无输出；未修改的 `GOCACHE=/tmp/qrypt-review-cache bash scripts/ci/check-all.sh` 默认并发退出 0，输出 `== local CI check passed ==`，包括静态、全量功能、race、VFS stability 与 localfs smoke。日志 `/tmp/qrypt-prefetch/ci-verified.log`；首次 fast suite 的旧批次窗口回归已修复并重跑全套。生成文档同步、严格 OpenSpec、相对链接、脱敏 artifact、最终源哈希与 `git diff --check HEAD` 均通过。随后只更新本段、任务和验证元数据，没有修改 Go 代码。
 
 ## 同 FD 会话、尾页重读与后端扩展验证（2026-11-16）
 
@@ -142,13 +142,13 @@ v0.6.1 只增加本地测量 overlay：调用原有清缓存方法的端点和�
 
 独立只读挂载分别隔离配置、`QRYPT_HOME`、`storage.work_dir` 和挂载点；durable cache 在全局和挂载均关闭。每臂先清 VFS 状态，只打开一个 FD 并设置 Darwin `F_NOCACHE`，此后连续读取、seek、暂停和恢复均保留这个 FD。不在 seek 之间清缓存，热块、在途合并、nonce、元数据、URL 和 CDN 状态仍可复用；F_NOCACHE 也不禁止内核预读。因此是会话混合缓存实验，不能代替旧规格的完整 cold/warm 矩阵、物理网络首包或播放器渲染首帧。暂停后日志偶有迟到的内核读取，应用停止 pread 不等于 VFS 消费游标立即静止。
 
-Quark 使用既有 `quark-encrypt/影视飓风样片.mp4`，明文 406288683 字节：先连续 256 MiB，再交替近/远 20 个固定点，每点连续读 8 MiB，第十点后暂停 3 秒，最后暂停 35 秒，再恢复 16 MiB。每次 pread 为 1 MiB，每臂有用交付 432 MiB。点位公式为奇数点 `point=(i+1)//2`、偶数点 `point=21-i//2`，`offset=point*(file_size-8MiB)//21`。Koofr 改为先读 64 MiB，其他步骤相同，每臂交付 240 MiB；使用既有 5142406828 字节文件。SFTP 使用用户提供的根目录 `512mb.bin`（536870912 字节），点位额外加 137 字节以覆盖未对齐边界。用户文件均未修改。
+Quark 使用既有 `quark-encrypt/sample.mp4`，明文 0 字节：先连续 256 MiB，再交替近/远 20 个固定点，每点连续读 8 MiB，第十点后暂停 3 秒，最后暂停 35 秒，再恢复 16 MiB。每次 pread 为 1 MiB，每臂有用交付 432 MiB。点位公式为奇数点 `point=(i+1)//2`、偶数点 `point=21-i//2`，`offset=point*(file_size-8MiB)//21`。Koofr 改为先读 64 MiB，其他步骤相同，每臂交付 240 MiB；使用既有 5142406828 字节文件。SFTP 使用用户提供的根目录 `512mb.bin`（536870912 字节），点位额外加 137 字节以覆盖未对齐边界。用户文件均未修改。
 
 逐个保存每次读取偏移、长度、SHA-256、时钟和每 8 MiB 分段速度。P50/P95 使用 nearest rank；seek 指跳转后首个 1 MiB 的完成时间，8 MiB 总耗时另外报告。pass 吞吐包含哈希及报告写入，单次 read 时长仅计 pread。执行器明文字节包含取消尾部及重试，不含私有 HTTP、nonce、TLS 等，不能称作线缆流量。并发峰值是整个源的共享层调用数，不是单对象或 socket 数。云端计时与完整 CI 不重叠。
 
 初始三版本对照冻结了当前滑动窗口、滑动窗口前的按块交付控制，以及 v0.6.1。v0.6.1 提取的 Go 文件、go.mod 和 go.sum 与 tag 一致，仅使用既有清缓存端点及等待日志 overlay。初始两份新实现测量构建的源级日志仍直接写在 drive 内；随后正式修复构建改用 trace sink 并修正超时分类，版本差异保存在私有 manifest，没有把它们当成同一个二进制。最终聚焦尾页修复对照中，A 为 `qrypt-final`（SHA-256 `37de95735fd19de6078ebc843710dcc982f15e1c17fa70fca2e0bc90fc95a861`），B 为 `qrypt-overlap`（`25ce45902d0290886102838db6fd521f32c290ccbbaf1ea0d0791aad7b057605`）；两者仅 `state.go` 的尾部重叠分类不同，驱动默认策略完全相同。
 
-重现方法及私有脚本位于 `/private/tmp/qrypt-session`：Quark 单臂为 `uv run --with tomli-w python /private/tmp/qrypt-session/run.py <arm> <binary>`；后端单臂为 `uv run --with tomli-w python /private/tmp/qrypt-session/backends/run.py <arm> ../<binary> <mount>`。脚本由本地真实配置生成受限隔离副本，原始配置和日志不入库。仓库新增 `scripts/dev/measure-playback-session.py` 提供通用只读同 FD 负载，挂载、清缓存和关闭后任务检查仍由调用方负责。原始结果、失败及构建 manifest 保留在私有目录，仓库仅保留本摘要和方法。
+重现方法及私有脚本位于 `/tmp/qrypt-session`：Quark 单臂为 `uv run --with tomli-w python /tmp/qrypt-session/run.py <arm> <binary>`；后端单臂为 `uv run --with tomli-w python /tmp/qrypt-session/backends/run.py <arm> ../<binary> <mount>`。脚本由本地真实配置生成受限隔离副本，原始配置和日志不入库。仓库新增 `scripts/dev/measure-playback-session.py` 提供通用只读同 FD 负载，挂载、清缓存和关闭后任务检查仍由调用方负责。原始结果、失败及构建 manifest 保留在私有目录，仓库仅保留本摘要和方法。
 
 ### Quark 三版本对照与启动失败
 
@@ -214,7 +214,7 @@ Quark 聚焦对照按 A/B、B/A、A/B 交错；A1 在聚焦构建前刚完成，
 
 后续先处理并验证 SFTP 打开期限与 body 生命周期的边界，保持共享 idle/total 和取消保护；再选择实际有并行收益的后端完成完整矩阵。Quark 的加密头部 response-header 失败应单独调查，不以 ReadPolicy 调参掩盖它。
 
-本轮代码验证：当前模块 GOROOT gofmt 已处理全部修改/新增 Go 文件且 `-l` 无输出；Go 1.27.4 下未修改的 `GOCACHE=/private/tmp/qrypt-review-go-cache bash scripts/ci/check-all.sh` 默认并发退出 0、输出 `== local CI check passed ==`，涵盖全量功能、race、VFS stability 与 localfs smoke，生成文件/文档无差异。race 层 32 秒超过其 25 秒提示预算，仅为耗时告警，测试无失败；日志 `/private/tmp/qrypt-session/ci.log`。旧分类 overlay 可使四个 provider-private timeout 用例失败，旧 `state.go` overlay 可使 run 保留与在途预取保留用例失败；修复后相关 race 用例各连续 20 轮通过。严格 OpenSpec、skill validator、十个相对链接与 `git diff --check HEAD` 通过。通用 runner 使用非均匀本地 fixture 验证五次读的哈希、精确偏移偏置和 EOF 越界拒绝；另保留超时部分报告检查。这些本地检查不作为云端性能证据。
+本轮代码验证：当前模块 GOROOT gofmt 已处理全部修改/新增 Go 文件且 `-l` 无输出；Go 1.27.4 下未修改的 `GOCACHE=/tmp/qrypt-review-cache bash scripts/ci/check-all.sh` 默认并发退出 0、输出 `== local CI check passed ==`，涵盖全量功能、race、VFS stability 与 localfs smoke，生成文件/文档无差异。race 层 32 秒超过其 25 秒提示预算，仅为耗时告警，测试无失败；日志 `/tmp/qrypt-session/ci.log`。旧分类 overlay 可使四个 provider-private timeout 用例失败，旧 `state.go` overlay 可使 run 保留与在途预取保留用例失败；修复后相关 race 用例各连续 20 轮通过。严格 OpenSpec、skill validator、十个相对链接与 `git diff --check HEAD` 通过。通用 runner 使用非均匀本地 fixture 验证五次读的哈希、精确偏移偏置和 EOF 越界拒绝；另保留超时部分报告检查。这些本地检查不作为云端性能证据。
 
 最终测量生产文件与冻结候选 patch 完全一致，SHA-256 为 `52600c86a169c20dbb1f94468c574100a09876f7370cfaef7844e20022d8d985`；之后仅改 runner/方法/验证文档。全部本轮独立测试挂载和进程已退出，临时凭据配置、运行状态、工作目录及八份实验二进制已删除，私有原始日志、报告和重现/构建脚本保留。用户上传的 `512mb.bin`、真实配置、其他 Qrypt 实例均未改动。本轮修改尚未提交或推送。
 
@@ -226,7 +226,7 @@ Quark 聚焦对照按 A/B、B/A、A/B 交错；A1 在聚焦构建前刚完成，
 
 ### 默认大 Range 的真实源级验证
 
-私有脚本、原始 JSON 和 build manifest 位于 `/private/tmp/qrypt-sftp-body`。使用用户既有 `aliyun-sftp/512mb.bin`（536870912 字节），只读隔离配置、工作目录和运行状态；通过挂载所属 `ReadSource.Fetch` 读头部 8 MiB，绕过 VFS/OS 文件缓存，保留服务端/SSH 状态。与此前 512 KiB 临时分片实验分开：本次使用默认 auto 分片，按 1/4、4/1、1/4 交错六个完整样本，没有修改真实配置或驱动推荐。
+私有脚本、原始 JSON 和 build manifest 位于 `/tmp/qrypt-sftp-body`。使用用户既有 `aliyun-sftp/512mb.bin`（536870912 字节），只读隔离配置、工作目录和运行状态；通过挂载所属 `ReadSource.Fetch` 读头部 8 MiB，绕过 VFS/OS 文件缓存，保留服务端/SSH 状态。与此前 512 KiB 临时分片实验分开：本次使用默认 auto 分片，按 1/4、4/1、1/4 交错六个完整样本，没有修改真实配置或驱动推荐。
 
 | 轮次 | 单流耗时秒 / MiB/s | 四流耗时秒 / MiB/s |
 | --- | --- | --- |
@@ -246,7 +246,7 @@ Quark 聚焦对照按 A/B、B/A、A/B 交错；A1 在聚焦构建前刚完成，
 
 ### 本轮验证与资源边界
 
-旧驱动 overlay 的两个期限回归均失败；新驱动的读取生命周期及阻塞源取消测试在 race 下连续 20 轮通过，SFTP 和共享 drive 全包 race 通过。当前 Go 1.27.4 GOROOT gofmt 处理全部 14 个修改/新增 Go 文件，`-l` 无输出；严格 OpenSpec 和 skill validator 通过。完整本地 CI 命令为 `GOCACHE=/private/tmp/qrypt-review-go-cache bash scripts/ci/check-all.sh`，本轮输出及退出记录位于 `/private/tmp/qrypt-sftp-body/ci.log` 和 `ci-exit-code`；仅退出 0 且出现 `== local CI check passed ==` 代表通过。
+旧驱动 overlay 的两个期限回归均失败；新驱动的读取生命周期及阻塞源取消测试在 race 下连续 20 轮通过，SFTP 和共享 drive 全包 race 通过。当前 Go 1.27.4 GOROOT gofmt 处理全部 14 个修改/新增 Go 文件，`-l` 无输出；严格 OpenSpec 和 skill validator 通过。完整本地 CI 命令为 `GOCACHE=/tmp/qrypt-review-cache bash scripts/ci/check-all.sh`，本轮输出及退出记录位于 `/tmp/qrypt-sftp-body/ci.log` 和 `ci-exit-code`；仅退出 0 且出现 `== local CI check passed ==` 代表通过。
 
 测量后核对生产文件 hash 与 build manifest 一致；测试挂载、进程、临时凭据配置、运行状态、工作目录和两份实验二进制均已清理，私有报告、失败基线与重现方法保留。用户文件、真实配置和其他实例未变动；修改尚未提交/推送。当前性能任务仍为 27/29，6.2/6.3 未完成，不声明全面恢复或稳定最大带宽。
 
@@ -256,7 +256,7 @@ Quark 聚焦对照按 A/B、B/A、A/B 交错；A1 在聚焦构建前刚完成，
 
 - A SHA-256：`01b0c59286e68a57b4c0689b24952a6869e613a42f35e322dfbc801a02d050de`。
 - B SHA-256：`992a9dc3540af312c2c910a1895ba832e74fb589b256c794256fac1881eff3eb`。
-- HEAD `7e99b88eb950f4ef6e9e46806f6af58833aff9ba`，Go 1.27.4 darwin/arm64；构建清单、控制源快照/overlay、脚本和全部原始报告保留在私有 `/private/tmp/qrypt-slow-link`，不提交 JSON、配置或日志。
+- HEAD `7e99b88eb950f4ef6e9e46806f6af58833aff9ba`，Go 1.27.4 darwin/arm64；构建清单、控制源快照/overlay、脚本和全部原始报告保留在私有 `/tmp/qrypt-slow-link`，不提交 JSON、配置或日志。
 
 `ReadTrace.BodyProgress` 提供单流窗口收到的明文偏移高水位及推进时刻；重放计入 body_bytes，但不更新推进时刻。VFS 缓存查询和注册合并共用 `windowLoad.waitTarget`：先按原 3 秒预算等待；若目标块内部仍有新字节，延续到最后推进后的预算边界，否则按原身份/会话规则接管。不使用其他块的流量延长等待，不把部分字节当作已校验块交付，不重置执行器 total，也不新增重试、并发或配置字段。
 
@@ -288,7 +288,7 @@ Quark 聚焦对照按 A/B、B/A、A/B 交错；A1 在聚焦构建前刚完成，
 
 结论：在这个固定 SFTP 短场景中，目标进展感知接管获得可重复收益，保留本次共享等待逻辑，驱动参数保持原值。仍未证明长时间满带宽、其他驱动实测收益，或完成旧版/实施基线/候选的完整矩阵；6.2/6.3 继续未勾选。
 
-完整 CI 在实测结束且清理实验实例后单独运行，最终命令为 `GOCACHE=/private/tmp/qrypt-review-go-cache bash scripts/ci/check-all.sh`，本次输出和退出码保留于私有目录 `ci.log` / `ci-exit-code`；提交必须以本次退出 0 且包含 `== local CI check passed ==` 为准。严格 OpenSpec、skill 校验、相对链接和差异检查另有独立日志。三轮交替期间生产文件 hash 均保持不变；实验挂载/进程、临时凭据配置、运行状态、工作目录和二进制已清理，保留私有报告、失败基线与源码/脚本。用户文件与配置未修改，代码尚未提交。
+完整 CI 在实测结束且清理实验实例后单独运行，最终命令为 `GOCACHE=/tmp/qrypt-review-cache bash scripts/ci/check-all.sh`，本次输出和退出码保留于私有目录 `ci.log` / `ci-exit-code`；提交必须以本次退出 0 且包含 `== local CI check passed ==` 为准。严格 OpenSpec、skill 校验、相对链接和差异检查另有独立日志。三轮交替期间生产文件 hash 均保持不变；实验挂载/进程、临时凭据配置、运行状态、工作目录和二进制已清理，保留私有报告、失败基线与源码/脚本。用户文件与配置未修改，代码尚未提交。
 
 ### 最终未知长度门禁复核
 

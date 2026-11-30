@@ -10,7 +10,7 @@
 4. 阅读 [读取执行架构](../../../docs/for-developer/read-policy.md)、[调优 skill](../../../.agents/skills/qrypt-read-tuning/SKILL.md) 与 [播放会话测量方法](../../../.agents/skills/qrypt-read-tuning/references/playback-measurements.md)。云端实验前必须掌握其中的缓存、FD、交替顺序、构建冻结及清理要求。
 5. 重新记录 `git status --short --branch`、`git rev-parse HEAD`、`git diff HEAD --stat`、`git ls-files --others --exclude-standard`、`go version`。不要清理已有索引或工作树来制造“干净基线”。
 
-导出时仓库根目录为 `/Users/yinzhenyu/Code/github/qrypt-org/qrypt`，分支为 `fix-remain-issue`，HEAD 为 `7e99b88eb950f4ef6e9e46806f6af58833aff9ba`，模块与本地工具链为 Go 1.27.4，平台 darwin/arm64；[CI workflow](../../../.github/workflows/ci.yaml) 也指定 Go 1.27.4。
+导出时仓库根目录为 `$REPO_ROOT`，分支为 `fix-remain-issue`，HEAD 为 `7e99b88eb950f4ef6e9e46806f6af58833aff9ba`，模块与本地工具链为 Go 1.27.4，平台 darwin/arm64；[CI workflow](../../../.github/workflows/ci.yaml) 也指定 Go 1.27.4。
 
 **HEAD 不包含完整性能基线。** 当前索引中已有多项前置修复，本 change 目录尚未跟踪。仅 checkout HEAD、仅保存未暂存 `git diff`，都会漏掉必要内容。冻结 A 必须覆盖 HEAD 以上的已暂存、未暂存和必要的新文件；先确认来源与范围，不执行会覆盖他人工作的 reset/checkout。
 
@@ -122,7 +122,7 @@
 
 ## 7. 接手需要的本机产物与外部条件
 
-导出时确认本机私有目录 `/private/tmp/qrypt-slow-link` 仍有以下产物。它是临时目录，**不属于仓库，也不会随本文自动导出到另一台机器**；需要转移时仅转移经检查的源码快照/方法与必要报告，凭据仍通过本地配置提供。
+导出时确认本机私有目录 `/tmp/qrypt-slow-link` 仍有以下产物。它是临时目录，**不属于仓库，也不会随本文自动导出到另一台机器**；需要转移时仅转移经检查的源码快照/方法与必要报告，凭据仍通过本地配置提供。
 
 | 本地产物 | 用途与限制 |
 | --- | --- |

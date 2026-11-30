@@ -2,8 +2,8 @@
 
 This record separates what was measured from what was not. Raw traces, runner
 JSON, binaries and logs stay outside the repository under
-`/private/tmp/qrypt-slow-link/adapt-a-20261116/` and
-`/private/tmp/qrypt-slow-link/adapt*`; only sanitized numbers appear here.
+`/tmp/qrypt-slow-link/adapt-a-20261116/` and
+`/tmp/qrypt-slow-link/adapt*`; only sanitized numbers appear here.
 
 ## Build identity
 

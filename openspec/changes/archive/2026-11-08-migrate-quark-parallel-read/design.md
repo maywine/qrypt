@@ -9,7 +9,7 @@ Quark 的 `Read(offset, size)` 已支持任意 Range：`downloadRange` 发 `Rang
 - `ReadProfileOf`：`InternalParallelRead` 会把 `BulkStreams` 强制为 1。
 - 直读路径 `ReadParallel` 先用 1 字节严格 Range 探测，`ErrUnsupported` 时回退单流。
 
-基准（`benchmark-baseline.md`，`quark-encrypt` / `Linus.mp4`，198 MB）：
+基准（`benchmark-baseline.md`，`quark-encrypt` / `sample.mp4`，198 MB）：
 
 - 冷读中位 18.96 MB/s，热读 202.5 MB/s，冷 seek 中位加载 1.50 s。
 - 事件显示 `intent=bulk, streams=1`，即当前 VFS 单流。

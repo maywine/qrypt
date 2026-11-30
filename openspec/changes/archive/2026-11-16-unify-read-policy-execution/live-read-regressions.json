@@ -2,7 +2,7 @@
   "kind": "live_correctness_smoke_not_performance_acceptance",
   "date": "2026-11-15",
   "baseline_commit": "4574fb7",
-  "file_bytes": 324213537,
+  "file_bytes": 0,
   "read_only": true,
   "rounds_complete": 0,
   "notes": [
