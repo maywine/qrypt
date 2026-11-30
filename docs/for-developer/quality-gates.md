@@ -86,6 +86,8 @@ nightly cron 只跑 `CONTRACT_NIGHTLY_MOUNTS_JSON` 里的子集。定时任务�
 （`/v1/health` 仍返回 OK，因为失败的 mount 在启动时就被跳过了）。这类 mount
 请手动 dispatch，并在跑之前先按下面的步骤重建 secret。
 
+Fork 首次启用 Actions 时，如果两个 contract 变量和配置 secret 都未设置，定时任务会给出提示并跳过真实网盘测试。填入任一项后，定时任务会校验剩余配置。手动触发缺少配置时会报错；具体缺项可在运行页面的 Annotations 中查看。
+
 ## 读路径门禁（read-gates.yaml）
 
 `Read Gates` 守住读取路径上两个反直觉的行为，两者都通过
