@@ -71,7 +71,22 @@ jobs:
 
       - name: Race suite
         if: matrix.name == 'race'
-        run: scripts/ci/test-layers.sh race
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/nightly-race.log"
+          if scripts/ci/test-layers.sh race 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          # Show the failing test and package in Checks even without access to the log.
+          awk '
+            /^--- FAIL: Test[[:alnum:]_]+/ {
+              match($3, /^Test[[:alnum:]_]+/)
+              print "::error::Failed test: " substr($3, RSTART, RLENGTH)
+            }
+            /^FAIL[[:space:]]+github\.com\/yinzhenyu\/qrypt\// { print "::error::Failed package: " $2 }
+            /^WARNING: DATA RACE$/ && !race++ { print "::error::Go race detector reported a data race" }
+          ' "$log"
+          exit 1
 
       - name: Regression suite
         if: matrix.name == 'regression'

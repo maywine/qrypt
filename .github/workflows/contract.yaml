@@ -49,54 +49,66 @@ jobs:
     outputs:
       mounts: ${{ steps.m.outputs.mounts }}
     steps:
-      - id: m
+      - name: Select contract mounts
+        id: m
+        shell: python
         env:
           EVENT: ${{ github.event_name }}
+          IS_FORK: ${{ github.event.repository.fork }}
           INPUT: ${{ inputs.mounts }}
-          MOUNTS_VAR: ${{ vars.CONTRACT_MOUNTS_JSON }}
-          NIGHTLY_VAR: ${{ vars.CONTRACT_NIGHTLY_MOUNTS_JSON }}
+          CONTRACT_MOUNTS_JSON: ${{ vars.CONTRACT_MOUNTS_JSON }}
+          CONTRACT_NIGHTLY_MOUNTS_JSON: ${{ vars.CONTRACT_NIGHTLY_MOUNTS_JSON }}
+          HAS_CONFIG: ${{ secrets.CONTRACT_CONFIG_TOML_B64 != '' }}
         run: |
-          if [ -n "${INPUT:-}" ]; then
-            # Manual dispatch: exactly the mounts given on the input.
-            json=$(printf '%s' "$INPUT" |
-              jq -Rc 'split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))')
-            if [ "$json" = "[]" ]; then
-              echo "mounts input lists no mount names"
-              exit 1
-            fi
-            echo "mounts=$json" >> "$GITHUB_OUTPUT"
-          elif [ "$EVENT" = "schedule" ]; then
-            # Scheduled runs are unattended, so only mounts whose credentials
-            # survive between runs belong here; see the header comment.
-            if [ -z "${NIGHTLY_VAR:-}" ]; then
-              echo "schedule needs the CONTRACT_NIGHTLY_MOUNTS_JSON repository variable"
-              exit 1
-            fi
-            MOUNTS_VAR="${MOUNTS_VAR:-[]}" NIGHTLY_VAR="$NIGHTLY_VAR" python3 - <<'PY'
-          import json, os
-          every = json.loads(os.environ["MOUNTS_VAR"] or "[]")
-          nightly = json.loads(os.environ["NIGHTLY_VAR"])
-          if not nightly:
-              raise SystemExit("CONTRACT_NIGHTLY_MOUNTS_JSON must list at least one mount")
-          missing = [m for m in nightly if m not in every]
-          if missing:
-              raise SystemExit(
-                  "CONTRACT_NIGHTLY_MOUNTS_JSON lists mounts missing from "
-                  f"CONTRACT_MOUNTS_JSON: {missing}"
-              )
-          excluded = [m for m in every if m not in nightly]
-          print(f"nightly mounts: {nightly}; excluded, dispatch only: {excluded}")
-          PY
-            echo "mounts=$NIGHTLY_VAR" >> "$GITHUB_OUTPUT"
-          elif [ -n "${MOUNTS_VAR:-}" ]; then
-            echo "mounts=$MOUNTS_VAR" >> "$GITHUB_OUTPUT"
-          else
-            echo "no mounts input and CONTRACT_MOUNTS_JSON variable missing"
-            exit 1
-          fi
+          import json
+          import os
+          import sys
+
+          def fail(message):
+              print(f"::error::{message}")
+              sys.exit(1)
+
+          def mount_list(name):
+              raw = os.environ[name]
+              if not raw:
+                  fail(f"Missing repository variable {name}")
+              try:
+                  mounts = json.loads(raw)
+              except ValueError:
+                  fail(f"{name} must be valid JSON")
+              if not isinstance(mounts, list) or not mounts or not all(
+                  isinstance(m, str) and m.strip() for m in mounts
+              ):
+                  fail(f"{name} must be a non-empty JSON array of mount names")
+              return mounts
+
+          if (os.environ["EVENT"] == "schedule" and os.environ["IS_FORK"] == "true"
+                  and not os.environ["CONTRACT_MOUNTS_JSON"]
+                  and not os.environ["CONTRACT_NIGHTLY_MOUNTS_JSON"]
+                  and os.environ["HAS_CONFIG"] == "false"):
+              print("::notice::Fork has no contract configuration; scheduled real-cloud tests skipped.")
+              mounts = []
+          elif os.environ["INPUT"]:
+              mounts = [m.strip() for m in os.environ["INPUT"].split(",") if m.strip()]
+              if not mounts:
+                  fail("Mounts input lists no mount names")
+          elif os.environ["EVENT"] == "schedule":
+              mounts = mount_list("CONTRACT_NIGHTLY_MOUNTS_JSON")
+              every = mount_list("CONTRACT_MOUNTS_JSON")
+              if any(m not in every for m in mounts):
+                  fail("CONTRACT_NIGHTLY_MOUNTS_JSON must be a subset of CONTRACT_MOUNTS_JSON")
+              print(f"Nightly mounts: {mounts}; manual only: {[m for m in every if m not in mounts]}")
+          else:
+              mounts = mount_list("CONTRACT_MOUNTS_JSON")
+
+          if mounts and os.environ["HAS_CONFIG"] != "true":
+              fail("Missing repository secret CONTRACT_CONFIG_TOML_B64")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              print("mounts=" + json.dumps(mounts, separators=(",", ":")), file=out)
 
   contract:
     needs: [setup]
+    if: needs.setup.outputs.mounts != '[]'
     runs-on: ubuntu-latest
     # The per-mount suite step is capped at 30 minutes; the rest covers the
     # build, the mount-server startup wait (120s) and one restart on a
