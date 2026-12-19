@@ -81,6 +81,7 @@
 |---|---|---|---|
 | `work_dir` | string | `~/.qrypt` | 所有运行数据的根目录；未单独配置的子目录会从这里派生。 |
 | `read_cache_dir` | string | `<work_dir>/cache/read` | 读取缓存目录的可选覆盖。 |
+| `list_cache_dir` | string | `<work_dir>/cache/lists` | 持久化目录列表缓存目录的可选覆盖。 |
 | `thumbnail_cache_dir` | string | `<work_dir>/cache/thumbnail` | 缩略图缓存目录的可选覆盖。 |
 | `upload_dir` | string | `<work_dir>/upload` | 上传 staging 和 pending journal 目录的可选覆盖。 |
 | `state_dir` | string | `<work_dir>/state` | 驱动及运行状态目录的可选覆盖。 |
@@ -99,6 +100,10 @@ sync 会话固定保存在有效工作目录的 `sync/` 子目录。
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
 | `max_size` | string | 2G | 读取缓存上限；设为 `0` 可关闭，未设置时默认 2G |
+
+下载（`fs get`/`fs cat`、HTTP GET、sync 目标写入）使用批量并行读取，但
+不写入读取缓存：避免下载一个大文件把播放缓存全部挤出。重复读取同一文件时
+按未缓存处理。
 
 ## 读取策略（`[mounts.read]`）
 

@@ -180,6 +180,16 @@ scripts/ci/read-gate.sh --real-cloud <mount> --config ./qrypt.toml -- \
 并运行实际的 amd64 发布包，通过同一份 WinFsp 挂载冒烟后才进入 release job；
 Windows arm64 目前仍只做交叉编译验证。
 
+本地（WSL）复跑第 1 级门禁用 `scripts/ci/test-windows.sh`：它从 ci.yaml 读取
+包清单，交叉编译 windows/amd64 测试二进制，把工作树镜像到 Windows 系统盘后
+逐包运行（有 Go 构建缓存时约 2 分钟；`--keep` 保留现场）。不能直接在 WSL
+路径下启动 `.exe`：Windows 子进程继承的是 UNC 工作目录
+（`\\wsl.localhost\...`），`testing.Chdir` 与 TempDir 清理在 UNC 下会失败；
+WSL interop 还会把 `argv[0]` 降成文件名、把子进程 `PATH` 换成 Windows 侧
+`PATH`，所以脚本经 `scripts/ci/test-windows/` 的启动器传入绝对 `argv[0]`，
+`os.Args[0]` 自执行的测试（`pkg/logging`、`pkg/control` 的 crash helper）才能
+通过。真实 WinFsp 挂载冒烟仍只在 nightly/release 跑。
+
 注意：Windows 下 race 检测需要 cgo 工具链（runner 无 gcc），所以
 `-race` 只在 Linux 跑。
 
@@ -317,6 +327,29 @@ mkdir/upload/read 的 entry id 带 `ext:<mountId>` 前缀；主存储 ↔ 外挂
 写操作返回权限错误。临时对象一律放在 `qrypt-vroot-<时间戳>` 目录下，结束删除
 该目录并清空回收站。
 凭据只放本地配置或加密环境变量，绝不提交仓库。
+
+## 性能基线（#31）
+
+`scripts/ci/perf-baseline.sh` 用 fake 计数驱动（`perf-localfs`）测量常驻 Core 的三类场景，
+输出 Init / Resolve / ListChildren / range 次数与 P50/P95：
+
+- 冷启动：无 Core 时启动，就绪时 `init_calls` 必须为 0（lazy mount init），
+  首次 `fs list` 后恰好 1 次（只初始化被访问的 mount）；
+- 热 owner：同一 Core 连续 20 次 `fs list`，10s 内存 TTL 内应为 0 次 `ListChildren`；
+- TTL 与重启后命中：内存 TTL 过期但仍在一个 30s 持久化 TTL 内时应 0 次回源；
+  超过持久化 TTL 后一次 list 必须回源；Core 重启后同一段读应由磁盘 read cache
+  命中（0 次驱动 `Read`）。
+
+这些数字是持久化目录缓存（#32）与 lazy mount init（#52）的合并 gate：如果
+“省掉的 ListChildren 次数”、重启后 read cache 的省读量或懒加载的 Init 次数
+没有实际变化，就不再继续堆缓存/启动优化。测试默认跳过，nightly 的
+`Nightly gate (perf)` 任务会运行并把表格写进 job summary；本地等价命令：
+
+```bash
+./scripts/ci/perf-baseline.sh
+```
+
+基线只在测试进程内开启计数，生产路径没有额外开销。
 
 ## 本地等价命令
 

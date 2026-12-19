@@ -135,8 +135,215 @@ full diagnostics surface on both `*VFS` and `*Namespace`
    this Core API and adapts it for gomobile; desktop CLI/FUSE paths may also use
    the constructed `vfs.FileSystem` where appropriate.
 
+
+### CLI Data Plane
+
+`pkg/control` serves `/v1/fs/*` from the owner Core, and `pkg/fsclient` adapts
+that endpoint back into a `vfs.FileSystem`. The wire contract between them is
+specified in [Control Protocol](control-protocol.md). The read commands (`fs list`,
+`fs stat`, `fs cat`, `fs find`, `fs du`, `fs df`, `fs pending`) and the write
+commands (`fs put`, `fs mv`, `fs mkdir`, `fs rm`, `fs copy`, `fs get`,
+`fs check`) connect through this client, so their reads and mutations land on
+the same VFS, overlay and worker pool as FUSE and (later) the HTTP gateway.
+
+Reads are streamed: `/v1/fs/read` copies the VFS reader straight to the response
+body (with an optional `raw=1` for `fs cat --raw`), and `pkg/fsclient` exposes
+the body as an `io.ReadCloser`, so `fs cat` never buffers the whole file.
+`fsclient.FS` declares the optional capabilities it implements
+(`raw_read`, `space`, `mount_space`, `upload_inspection`), which keeps
+capability-gated commands such as `fs df`, `fs cat --raw` and `fs pending`
+behaving as they do on a local VFS. Transport failures are mapped back to
+`drive.ErrNotFound`/timeout errors so CLI messages stay comparable.
+
+Mutations wait by path: `/v1/fs/wait` waits only for the pending uploads and
+tasks of the requested path, so `fs put --wait-timeout` in a busy Core does not
+time out because another client is still uploading. `fs copy` uses
+`/v1/fs/copy`: the Core invokes the driver's direct copy so large trees are not
+streamed through the CLI, then explicitly invalidates the affected listing
+caches and recent-local-dir shadows (a driver-level copy bypasses the committer,
+so nothing else would observe it). Background list fetches compare a mutation
+generation before persisting, so a listing that raced a mutation is refetched
+instead of cached.
+
+Every mutating RPC carries an `X-Qrypt-Operation-Id` header. The CLI data plane
+generates one per logical mutation and mostly retries verbatim; the control
+server replays the recorded response for a repeated id within ten minutes, so a
+transport retry cannot apply the same mkdir/remove/rename/copy twice. Direct
+driver copies also publish `NotifyInvalidation` for the copied path and its
+parent, so subscribed FUSE sessions drop their kernel attribute and directory
+caches instead of waiting for the attribute/entry timeout (one second by
+default) to expire.
+`fs sync` also runs against the Core: every file operation goes through the
+data plane, and the engine's wait-for-all-transfers callback calls
+`/v1/fs/idle`, which blocks until the Core has no pending uploads or active
+tasks (permanent upload failures surface immediately). `fsclient.FS.WaitIdle`
+exposes that call; it is the only whole-filesystem settle primitive, so it is
+reserved for commands with a global wait contract.
+
+`internal/cli/fs/core_client.go` owns the connect-or-lazily-start helper. Every
+`fs` command goes through the Core data plane; there is no in-process fallback
+or environment switch left. `fs list --remote-names` and `fs copy --dry-run`
+also run through the data plane (the resolve endpoint returns remote names and
+dry-run only needs reads).
+
+Journal maintenance commands (`fs journal replay/prune`) were removed: a
+resident Core owns the upload journal in memory and rewrites it on flush, so
+the CLI only inspects it (`fs journal`). Durable write-operation records live in
+`<work_dir>/operations/<operation-id>.json`, written atomically (temp file,
+fsync, rename, directory fsync) by the Core before and after each remote write.
+Old binaries ignore that directory, so the records do not change the on-disk
+format they read. `core ops reconcile` is served by the Core, reuses the same
+postcondition classifier as startup recovery, and never performs a remote
+write: it either settles a verified record, proves the call never started
+(`intent` only), or leaves it `reconciliation_required`. `--forget` moves an
+unresolvable record to the `abandoned` terminal state with an operator reason;
+abandoned records stay visible and are excluded from automatic pruning.
+
+Long operations (`fs rm -r`, `fs cp -r`, VFS↔VFS `fs sync`) have a third
+persistent record: an operation handle under
+`<work_dir>/operations-handles/<operation-id>.json`. The endpoint validates the
+header id and fingerprint, writes the handle atomically, and only then submits
+one or more tasks through the task manager; the handle stores `task_ids` plus
+aggregated progress, and the task journal stays the execution truth. Completion
+or cancellation folds the task outcomes into the handle (`succeeded`,
+`partial_failed`, `failed`, `canceled`; `interrupted` when the task journal can
+no longer prove what happened). Handles are retained for 7 days or the newest
+10,000 terminal handles and are never auto-replayed; the three record kinds are
+deliberately separate because they answer different questions (transport
+idempotency for a single remote write, execution progress for a multi-task
+operation, and per-task history).
+
+### HTTP Gateway
+
+`internal/httpapi` is the HTTP surface (read-only v1 plus v2 write endpoints).
+It is a thin client of the resident Core: the gateway process obtains the
+control endpoint and calls `/v1/control/status`, `/v1/fs/*` and
+`/v1/control/mounts` through `pkg/control.Client`; the Core itself never listens
+on TCP. `httpapi.NewClientCore` adapts a control client to the `Core` interface,
+so production (`internal/cli/http`, which lazy-starts the Core with
+`clicore.EnsureClient`) and tests share one implementation.
+
+The handler tree enforces a bearer token (constant-time compare), a Host guard
+against DNS rebinding, an Origin allowlist with CORS headers, and a global rate
+limiter; per-stream concurrency is bounded for file reads. Responses use one
+envelope (`{"data":...}` or `{"error":{code,message,retryable}}`).
+
+Read endpoints (`/v1/fs/read`, `/v1/fs/download`, `/v1/fs/{list,stat}`,
+`/v1/session`, `/v1/mounts`, `/v1/tasks`, `/v1/events`) keep the original v1
+contract: `Range`/`If-Range`, `ETag`, `304` and `HEAD` sharing one `serveFile`
+implementation.
+
+v2 adds writes:
+
+- `POST /v1/fs/upload?path=PATH[&offset=N][&wait=1]` streams the request body
+  into `FSWriteAt` at `offset` (offset 0 calls `FSCreate` first; a resume calls
+  `FSStat` to validate the target), flushes at the end, optionally waits for
+  the path to settle with `FSWaitPath`, and reports the resulting offset and
+  pending state.
+- `GET /v1/fs/upload/status?path=PATH` reports the stored size and whether an
+  upload for that path is still pending.
+- `POST /v1/fs/{mkdir,remove,rename,copy,truncate}` accept JSON bodies and map
+  to the same Core data-plane methods the CLI uses, so HTTP and CLI share one
+  mutation and invalidation path.
+- Low-level `create/write/flush` stay 405: clients must upload, which keeps the
+  resumable, size-bounded path.
+- Mutation context: `X-Qrypt-Operation-Id` is forwarded via
+  `control.WithOperationID` so Core-side retry deduplication applies; requests
+  that carry cookies must also send `X-Qrypt-CSRF-Token` equal to the bearer
+  token (constant-time compare), while script clients using only
+  `Authorization` are unaffected.
+
+### Single Writer and Resident Core
+
+A storage root (work dir) is owned by at most one runtime at a time. The
+`pkg/core/ownerlock` package takes a `work_dir/owner.lock` advisory lock before
+the VFS and its workers are built, and holds it until `Core.Close` has stopped
+the workers and flushed caches. `pkg/core.BuildFileSystem` acquires it when
+`Options.Owner` is set; `qrypt core serve` keeps the resulting Core resident and
+exposes `GET /v1/control/status` / `POST /v1/control/shutdown` over the control
+endpoint for `qrypt core status` and `qrypt core stop`.
+
+Clients never attach blindly. `internal/cli/core.EnsureClient` compares the
+Core's control `ProtocolVersion`, build version, config path and configuration
+fingerprint from `GET /v1/control/status` before returning a data-plane client;
+a mismatch tells the user to restart the Core instead of letting two builds or
+two configurations write the same state.
+
+Several runtimes in one process (for example a test helper or `Core.Reload`
+opening a replacement before closing the old instance) share the same lease
+through an in-process registry; the OS lock only excludes other processes.
+Every `fs` command now goes through `internal/cli/core.EnsureClient` and the
+Core data plane, so the only remaining in-process runtime owner is the
+`qrypt core serve` process itself.
+### Core-Hosted Mounts
+
+FUSE sessions are hosted by the resident Core so every client shares one
+filesystem instance, one set of caches and one mutation path. `pkg/core` does
+not import `pkg/mount` (that would pull cgofuse into gomobile); it defines the
+`MountHost`/`MountSession` interfaces in `pkg/core/mounts.go`, and
+`internal/cli/core` injects a `pkg/mount` adapter when it starts the Core.
+`Core.AttachMount` wraps the single namespace VFS in `pkg/vfs/subtree` so a
+named mount (`view=/NAME`) and the namespace root (`view=/`) are projections of
+the same filesystem rather than separate VFS instances. The mount manager keeps
+a registry of hosted sessions, rejects duplicate mount points, removes entries
+when a kernel-initiated unmount closes the session, and unmounts every FUSE
+session in `Core.Close` before the VFS is closed. Control endpoints:
+`GET/POST /v1/control/mounts` and `DELETE /v1/control/mounts/{id}`, served by
+`qrypt mount` (attach client) and `qrypt unmount`.
+
 This keeps construction policy out of VFS and keeps provider details out of the
 mount layer.
+
+The resident Core opens namespace mounts lazily (`core.Options.LazyMounts`):
+`vfs.NewLazyNamespace` records every configured name for root listings and
+mount health, but a driver's `Init` and root resolve happen on the first
+operation that touches that mount, coalesced per mount. A cold `qrypt fs`
+command therefore pays the startup cost of exactly the mount it uses, not of
+every configured mount. eager construction remains the default for
+`Core.BuildFileSystem` callers (mobile, tests, isolated mounts), and
+`Core.Close` closes every mount opened lazily.
+
+### Persisted Listing Cache
+
+`pkg/vfs/listcache` persists each directory's raw remote listing as one JSON
+file under `<work_dir>/cache/lists/<mount>/` (override:
+`storage.list_cache_dir`). A file carries the mount, virtual path, an identity
+fingerprint and the fetch time. The identity is derived by `pkg/core` from the
+driver type, resolved backend root id, mount params, encryption config and
+credential entry, so a listing written for another account/root/encoder is
+discarded instead of served. Files are written atomically through a unique
+temporary file and are pruned to `list_cache.max_size` (default 32 MiB per
+mount) by mtime down to a low watermark.
+
+Reads happen in `pkg/vfs/listing`: before `remote.Resolve` the lister asks the
+cache for `parentPath`; a hit is projected through `View.ProjectChildren` (local
+pending uploads, rename shadows and delayed deletes are always recomputed, never
+persisted) and returns without any backend call. Misses fall through to the
+existing resolve/list/commit path and, after a successful fetch, store the raw
+remote list with the generation observed before the fetch.
+
+Freshness is time-based: `list_cache.ttl` (default 30s, `"0"` disables, per-mount
+override `[mounts.list_cache]`). `fs list --refresh` invalidates the listing via
+the Core data plane (`/v1/fs/invalidate`, persisted file plus in-memory list
+cache) before reading. There is no stale-on-error fallback: a listing that is
+too old is refetched and its remote error is returned.
+
+Invalidation is owned by the commit boundary. All listing-changing commits in
+`pkg/vfs/view.Committer` (mkdir, remove, uploaded entry, dropped upload, remote
+rename) report the affected directories; `pkg/vfs` deletes those persisted
+files and advances an in-memory list generation. The generation is captured
+before a fetch and re-checked in `Put`, so a fetch that raced a mutation is
+never persisted (A-lists / B-renames / A-writes-old-list). The generation is
+process-local on purpose: `Get` only checks TTL and identity, because the
+single-writer owner lock guarantees no other process mutated the mount while a
+previous owner's files were being written.
+
+Observability: `debug collect`/`probe` snapshots embed a `list_cache` object
+(hits/misses/puts/evictions/drops plus current bytes), and
+`qrypt probe cache invalidate --path DIR` now drops a directory listing (a
+directory path is no longer rejected). `qrypt probe cache clear` also clears the
+list cache through `VFS.ClearReadCache`; `storage usage` reports
+`list_cache_bytes`.
 
 `internal/cli` and `pkg/mobile` import `pkg/drivers/all` for the full bundled
 driver set.

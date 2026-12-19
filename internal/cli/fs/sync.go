@@ -43,6 +43,7 @@ failed, 2 on usage errors, 1 on overall failures.`,
 	cmd.Flags().String("conflict", "error", "type-conflict policy: error, skip, or source")
 	cmd.Flags().Bool("json", false, "write JSON output")
 	cmd.Flags().Bool("resume", false, "continue the interrupted sync session for SOURCE and DESTINATION")
+	cmd.Flags().Bool("detach", false, "run the sync in the Core and print the operation ID instead of waiting")
 	return cmd
 }
 
@@ -75,17 +76,24 @@ func runSync(rt cliruntime.Runtime) func(*cobra.Command, []string) error {
 			Resume:      getBoolFlag(cmd, "resume"),
 		}
 
-		ctx, fs, cleanup, err := rt.OpenFileSystem(cmd)
+		ctx, fs, cleanup, err := openCoreFS(rt, cmd)
 		if err != nil {
 			return err
 		}
 		defer cleanup()
 		ctx = vfs.WithReadIntent(ctx, vfs.ReadIntentBulk)
 
+		reqSource := ResolveCheckTarget(state.Cfg, args[0])
+		reqDestination := ResolveCheckTarget(state.Cfg, args[1])
+		if reqSource.Kind == syncer.TargetVFS && reqDestination.Kind == syncer.TargetVFS {
+			handled, err := runCoreSync(rt, cmd, ctx, fs, args[0], args[1], req)
+			if handled {
+				return err
+			}
+		}
+
 		result, err := syncer.Run(ctx, fs, func(context.Context, any) error {
-			// The sync engine passes us the filesystem untyped; we already
-			// hold the started OpenedFileSystem, so wait on that, typed.
-			return rt.WaitFileSystemIdle(ctx, fs, 0)
+			return waitFilesystemSettled(ctx, fs, 0)
 		}, req)
 		if err != nil {
 			if errors.Is(err, syncer.ErrNoSession) {

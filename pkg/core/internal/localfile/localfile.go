@@ -34,6 +34,10 @@ type Options struct {
 	Quiet time.Duration
 	// Poll is the interval between observations while waiting.
 	Poll time.Duration
+	// PollHook observes the waiter after each poll. Tests use it to change
+	// the file at a deterministic point instead of racing a sleep; production
+	// callers leave it nil.
+	PollHook func()
 }
 
 // Snapshot is one observed state of a local file.
@@ -91,6 +95,13 @@ func Wait(ctx context.Context, path string, opts Options) (Snapshot, error) {
 		case <-ctx.Done():
 			return snapshot, ctx.Err()
 		case <-ticker.C:
+			// Run the test hook before the poll: a loaded runner can delay
+			// the first tick past the quiet window, and observing the file
+			// after the hook would then compare the pre-change snapshot with
+			// a pre-change stat and return it as stable.
+			if opts.PollHook != nil {
+				opts.PollHook()
+			}
 			next, err := stat(path, opts)
 			if err != nil {
 				return snapshot, err

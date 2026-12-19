@@ -158,7 +158,7 @@ func (n *Namespace) DebugInjectUploadCancel(ctx context.Context, req faultinject
 	if req.Path == "" {
 		return faultinject.DebugUploadCancelResult{}, fmt.Errorf("vfs: namespace debug upload cancel requires path")
 	}
-	mount, rest, root, err := n.resolve(req.Path)
+	mount, rest, root, err := n.resolve(ctx, req.Path)
 	if err != nil {
 		return faultinject.DebugUploadCancelResult{}, err
 	}
@@ -227,9 +227,23 @@ func (n *Namespace) MountHealth(ctx context.Context, mountName string) ([]diagno
 		key := vfstypes.CleanMountName(mountName)
 		n.mu.RLock()
 		vfs, ok := n.mounts[key]
+		lazy := n.lazy[key]
 		n.mu.RUnlock()
 		if !ok {
-			return nil, fmt.Errorf("vfs: mount %q not found", mountName)
+			if lazy == nil {
+				return nil, fmt.Errorf("vfs: mount %q not found", mountName)
+			}
+			// A named health check is an explicit request for that mount, so open
+			// a lazily configured mount instead of reporting it as absent. This is
+			// what lets a health probe distinguish "configured but failed to
+			// initialize" (an opener error) from "not configured" (not found). The
+			// lazy mount caches its opener result, so repeated probes do not re-run
+			// driver initialization.
+			opened, _, _, err := n.resolve(ctx, "/"+key)
+			if err != nil {
+				return nil, err
+			}
+			vfs = opened
 		}
 		return vfs.MountHealth(ctx, mountName)
 	}
@@ -238,11 +252,29 @@ func (n *Namespace) MountHealth(ctx context.Context, mountName string) ([]diagno
 		health, _ := m.fs.MountHealth(ctx, m.name)
 		results = append(results, health...)
 	}
+	// Lazily configured mounts are healthy but not opened yet; report them so
+	// health output lists every configured mount without forcing a cold init.
+	n.mu.RLock()
+	lazyNames := make([]string, 0, len(n.lazy))
+	for name := range n.lazy {
+		lazyNames = append(lazyNames, name)
+	}
+	n.mu.RUnlock()
+	sort.Strings(lazyNames)
+	for _, name := range lazyNames {
+		results = append(results, diagnostics.MountHealth{
+			Mount:     name,
+			OK:        true,
+			Level:     "lazy",
+			CheckedAt: time.Now(),
+		})
+	}
+	sort.Slice(results, func(i, j int) bool { return results[i].Mount < results[j].Mount })
 	return results, nil
 }
 
 func (n *Namespace) DebugResolve(ctx context.Context, path string, includeRemoteName bool) (diagnostics.DebugResolveInfo, error) {
-	mount, rest, root, err := n.resolve(path)
+	mount, rest, root, err := n.resolve(ctx, path)
 	if err != nil {
 		return diagnostics.DebugResolveInfo{}, err
 	}
@@ -293,7 +325,7 @@ func (n *Namespace) DebugResolveByRemoteID(ctx context.Context, remoteID string)
 }
 
 func (n *Namespace) DebugConsistency(ctx context.Context, path string) (diagnostics.ConsistencyReport, error) {
-	mount, rest, root, err := n.resolve(path)
+	mount, rest, root, err := n.resolve(ctx, path)
 	if err != nil {
 		return diagnostics.ConsistencyReport{}, err
 	}
@@ -414,7 +446,7 @@ func (n *Namespace) DebugInjectReadFault(ctx context.Context, req faultinject.De
 		return faultinject.DebugReadFault{}, fmt.Errorf("vfs: read fault requires a path")
 	}
 	fullPath := vfstypes.CleanVirtualPath(req.Path)
-	mount, rest, root, err := n.resolve(fullPath)
+	mount, rest, root, err := n.resolve(ctx, fullPath)
 	if err != nil {
 		return faultinject.DebugReadFault{}, err
 	}
@@ -458,7 +490,7 @@ func (n *Namespace) DebugReadFaults(ctx context.Context) []faultinject.DebugRead
 // DebugInvalidateReadCache drops one file's cached read state on the mount
 // that owns path. The path is a namespace path such as /cloud/movie.mp4.
 func (n *Namespace) DebugInvalidateReadCache(ctx context.Context, path string) (string, error) {
-	mount, rest, root, err := n.resolve(path)
+	mount, rest, root, err := n.resolve(ctx, path)
 	if err != nil {
 		return "", err
 	}
@@ -472,7 +504,7 @@ func (n *Namespace) DebugStaging(ctx context.Context, path string) (diagnostics.
 	path = vfstypes.CleanVirtualPath(path)
 	report := diagnostics.DebugStagingReport{}
 	if path != "/" {
-		mount, rest, root, err := n.resolve(path)
+		mount, rest, root, err := n.resolve(ctx, path)
 		if err != nil {
 			return diagnostics.DebugStagingReport{}, err
 		}
@@ -521,12 +553,18 @@ func (v *VFS) DebugInvalidateReadCache(ctx context.Context, path string) (string
 		return "", ctx.Err()
 	default:
 	}
-	entry, err := v.resolve(ctx, vfstypes.CleanVirtualPath(path))
+	clean := vfstypes.CleanVirtualPath(path)
+	// A directory's persisted listing is invalidated by path, without
+	// resolving it, so the next listing refetches from the backend.
+	if v.listCache != nil {
+		v.listCache.Delete(clean)
+	}
+	entry, err := v.resolve(ctx, clean)
 	if err != nil {
 		return "", err
 	}
 	if entry.IsDir {
-		return "", fmt.Errorf("vfs: %q is a directory", path)
+		return v.name, nil
 	}
 	if entry.ID == "" {
 		return "", fmt.Errorf("vfs: %q has no remote id", path)
@@ -592,7 +630,7 @@ func (v *VFS) debugMountSnapshot(name string) diagnostics.MountSnapshot {
 }
 
 func (v *VFS) debugCacheSnapshot() diagnostics.DebugCacheSnapshot {
-	return diagnostics.CacheSnapshot(newVFSDebugCacheRuntime(v.read, v.uploads))
+	return diagnostics.CacheSnapshot(newVFSDebugCacheRuntime(v.read, v.uploads, v.listCache))
 }
 
 func (v *VFS) DebugStaging(ctx context.Context, path string) (diagnostics.DebugStagingReport, error) {

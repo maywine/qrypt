@@ -7,7 +7,19 @@ export QRYPT_LANG=en
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORKDIR="$(mktemp -d)"
-trap 'rm -rf "$WORKDIR"' EXIT
+# A developer machine may already run a resident Core for its own profile. Give
+# the smoke its own home so the owner lease, sockets and logs cannot collide.
+export QRYPT_HOME="$WORKDIR/home"
+mkdir -p "$QRYPT_HOME"
+CORE_PID=""
+cleanup() {
+  if [ -n "$CORE_PID" ] && kill -0 "$CORE_PID" 2>/dev/null; then
+    "$BINARY" core stop --config "$CONFIG" >/dev/null 2>&1 || kill "$CORE_PID" 2>/dev/null || true
+    wait "$CORE_PID" 2>/dev/null || true
+  fi
+  rm -rf "$WORKDIR"
+}
+trap cleanup EXIT
 
 REMOTE="$WORKDIR/remote"
 CACHE="$WORKDIR/cache"
@@ -50,6 +62,23 @@ printf 'qrypt smoke %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$LOCAL"
 qrypt() {
   "$BINARY" "$@" --config "$CONFIG"
 }
+
+# All fs commands go through the resident Core now. Start it once up front so
+# the smoke exercises the real socket path and a stable owner for the whole run.
+"$BINARY" core serve --foreground --config "$CONFIG" &
+CORE_PID=$!
+core_ready=
+for _ in $(seq 1 100); do
+  if "$BINARY" core status --config "$CONFIG" 2>/dev/null | grep -q "state: running"; then
+    core_ready=1
+    break
+  fi
+  sleep 0.1
+done
+if [ -z "$core_ready" ]; then
+  echo "resident Core did not become ready" >&2
+  exit 1
+fi
 
 sha256_file() {
   if command -v sha256sum >/dev/null 2>&1; then

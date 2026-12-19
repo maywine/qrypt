@@ -47,6 +47,19 @@ type Options struct {
 	ControlListen string
 	// ProbeListen starts the active test/benchmark server when non-empty.
 	ProbeListen string
+	// Owner opts this entry point into the single-writer ownership contract.
+	// Production CLI runtimes set it; embedded runtimes (mobile) leave it nil
+	// because the host process already owns its state root.
+	Owner *OwnerOptions
+	// MountHost hosts FUSE sessions inside this Core process. The desktop
+	// composition root injects the pkg/mount implementation; embedded runtimes
+	// leave it nil so cgofuse never enters their binary.
+	MountHost MountHost
+	// LazyMounts opens namespace mounts on first access instead of at open
+	// time. The resident Core sets this so a cold `fs` command pays Init and
+	// root-resolve only for the mount its path touches; embedded and
+	// single-mount runtimes keep eager initialization.
+	LazyMounts bool
 }
 
 type UploadSourceProvider interface {
@@ -57,8 +70,10 @@ type Core struct {
 	fs                 BuiltFileSystem
 	cleanup            func()
 	configPath         string
+	startedAt          time.Time
 	runtimeLayout      RuntimeLayout
 	readCacheDir       string
+	listCacheDir       string
 	thumbnailDir       string
 	thumbnailMax       int64
 	uploadDir          string
@@ -70,6 +85,8 @@ type Core struct {
 	debugServer              *control.Server
 	debugToken               string
 	controlServer            *control.CommandServer
+	opStore                  *control.OperationStore
+	opHandleStore            *control.OperationHandleStore
 	probeServer              *control.Server
 	// tasksMu guards the lazy construction of tasks. Recovery runs inside
 	// newTaskManager and starts runners that read the task back, so a second
@@ -80,6 +97,11 @@ type Core struct {
 	uploadSources  UploadSourceProvider
 	readChunkLimit int
 	vfsCancel      context.CancelFunc
+	// mountNames is the set of configured mount names a named FUSE view may
+	// select. mounts hosts the sessions; both are nil/empty for runtimes
+	// without a MountHost.
+	mountNames map[string]struct{}
+	mounts     *mountManager
 	// mountContentDedup records, per mount name, whether the mount is
 	// encrypted with content_dedup. Direct uploads only precompute whole-file
 	// source hashes for such mounts; the plaintext SHA-256 is required to
@@ -121,6 +143,11 @@ type Core struct {
 	// task submission. Without it two simultaneous matching requests could
 	// both observe "no active task" and create two provider tasks.
 	offlineCreateMu sync.Mutex
+	// shutdownMu guards shutdownHandler, the process-loop callback invoked by
+	// a control shutdown request. Embedders without a process loop leave it nil
+	// and the endpoint reports that shutdown is unsupported.
+	shutdownMu      sync.Mutex
+	shutdownHandler func()
 }
 
 type RuntimeLayout struct {
@@ -128,6 +155,7 @@ type RuntimeLayout struct {
 	RunDir       string
 	ConfigDir    string
 	ReadCacheDir string
+	ListCacheDir string
 	ThumbnailDir string
 	UploadDir    string
 	StateDir     string
@@ -185,9 +213,15 @@ func OpenConfig(ctx context.Context, cfg *config.Config, opts Options) (*Core, e
 	if readChunkLimit <= 0 {
 		readChunkLimit = DefaultReadChunkLimit
 	}
-	c := &Core{fs: fs, cleanup: cleanup, configPath: opts.ConfigPath, runtimeLayout: runtime, readCacheDir: runtime.ReadCacheDir, thumbnailDir: runtime.ThumbnailDir, thumbnailMax: thumbnailMax, uploadDir: runtime.UploadDir, defaultUploadMount: cfg.Upload.DefaultMount, defaultUploadPath: cfg.Upload.DefaultPath, uploadSources: opts.UploadSources, readChunkLimit: readChunkLimit, mountContentDedup: contentDedupByMount(cfg), fuseMountPoint: cfg.EffectiveMountPoint(), vfsCancel: vfsCancel}
+	c := &Core{fs: fs, cleanup: cleanup, configPath: opts.ConfigPath, startedAt: time.Now().UTC(), runtimeLayout: runtime, readCacheDir: runtime.ReadCacheDir, listCacheDir: runtime.ListCacheDir, thumbnailDir: runtime.ThumbnailDir, thumbnailMax: thumbnailMax, uploadDir: runtime.UploadDir, defaultUploadMount: cfg.Upload.DefaultMount, defaultUploadPath: cfg.Upload.DefaultPath, uploadSources: opts.UploadSources, readChunkLimit: readChunkLimit, mountContentDedup: contentDedupByMount(cfg), fuseMountPoint: cfg.EffectiveMountPoint(), vfsCancel: vfsCancel}
 	c.tasks = c.newTaskManager()
 	c.debugToken = cfg.Debug.Token
+	names := make([]string, 0, len(cfg.Mounts))
+	for _, mountCfg := range cfg.Mounts {
+		names = append(names, mountCfg.Name)
+	}
+	c.mountNames = configuredMountNames(names)
+	c.mounts = newMountManager(opts.MountHost)
 	if !opts.DisableDebugAutoStart {
 		debugListen := opts.DebugListen
 		if debugListen == "" && cfg.Debug.Enabled {
@@ -349,6 +383,11 @@ func (c *Core) Close(ctx context.Context) error {
 	if err := c.StopProbeServer(ctx); err != nil {
 		errs = append(errs, err)
 	}
+	// Detach every hosted FUSE session before the filesystem stops: the kernel
+	// may keep delivering callbacks until the session is gone.
+	if c.mounts != nil {
+		c.mounts.closeAll(ctx)
+	}
 	// The task manager owns long-running goroutines (stream pollers, batch
 	// runners) whose contexts derive from the manager, not from any
 	// caller-passed context; close it even when no cleanup is registered
@@ -456,7 +495,23 @@ func BuildFileSystem(ctx context.Context, cfg *config.Config, opts Options) (Bui
 	if opts.Bandwidth != nil {
 		limits = *opts.Bandwidth
 	}
-	return buildNamespace(ctx, cfg, NewStorageLayout(cfg, opts.Runtime), bandwidthLimiter(limits), opts)
+	layout := NewStorageLayout(cfg, opts.Runtime)
+	// The ownership lock must be held before the VFS is built and started: the
+	// VFS starts upload workers and replays the journal, which is the exact
+	// double-writer behaviour the lock exists to prevent.
+	release, err := acquireOwnerLock(opts, layout)
+	if err != nil {
+		return nil, nil, err
+	}
+	fs, cleanup, err := buildNamespace(ctx, cfg, layout, bandwidthLimiter(limits), opts)
+	if err != nil {
+		release()
+		return nil, nil, err
+	}
+	return fs, func() {
+		cleanup()
+		release()
+	}, nil
 }
 
 func bandwidthLimiter(limits config.BandwidthLimits) *drive.BandwidthLimiter {
@@ -557,6 +612,10 @@ func NewStorageLayout(cfg *config.Config, runtime RuntimeLayout) RuntimeLayout {
 	if thumbnailDir == "" {
 		thumbnailDir = filepath.Join(workDir, "cache", "thumbnail")
 	}
+	listCacheDir := util.ExpandHome(storage.ListCacheDir)
+	if listCacheDir == "" {
+		listCacheDir = filepath.Join(workDir, "cache", "lists")
+	}
 	uploadDir := util.ExpandHome(storage.UploadDir)
 	if uploadDir == "" {
 		uploadDir = filepath.Join(workDir, "upload")
@@ -577,6 +636,7 @@ func NewStorageLayout(cfg *config.Config, runtime RuntimeLayout) RuntimeLayout {
 		RootDir:      workDir,
 		RunDir:       filepath.Join(workDir, "run"),
 		ReadCacheDir: readCacheDir,
+		ListCacheDir: listCacheDir,
 		ThumbnailDir: thumbnailDir,
 		UploadDir:    uploadDir,
 		StateDir:     stateDir,
@@ -599,6 +659,9 @@ func mergeRuntimeLayout(base, override RuntimeLayout) RuntimeLayout {
 	}
 	if override.ReadCacheDir != "" {
 		base.ReadCacheDir = util.ExpandHome(override.ReadCacheDir)
+	}
+	if override.ListCacheDir != "" {
+		base.ListCacheDir = util.ExpandHome(override.ListCacheDir)
 	}
 	if override.ThumbnailDir != "" {
 		base.ThumbnailDir = util.ExpandHome(override.ThumbnailDir)
@@ -624,7 +687,7 @@ func mergeRuntimeLayout(base, override RuntimeLayout) RuntimeLayout {
 }
 
 func ensureRuntimeLayout(layout RuntimeLayout) error {
-	for _, dir := range []string{layout.ConfigDir, layout.RunDir, layout.ReadCacheDir, layout.ThumbnailDir, layout.UploadDir, layout.StateDir, layout.DriverDir, layout.LogDir, layout.TmpDir} {
+	for _, dir := range []string{layout.ConfigDir, layout.RunDir, layout.ReadCacheDir, layout.ListCacheDir, layout.ThumbnailDir, layout.UploadDir, layout.StateDir, layout.DriverDir, layout.LogDir, layout.TmpDir} {
 		if dir == "" {
 			continue
 		}
@@ -671,72 +734,123 @@ func buildNamespace(ctx context.Context, cfg *config.Config, layout RuntimeLayou
 		return nil, nil, fmt.Errorf("config: no mounts selected")
 	}
 
-	results := make([]mountBuildResult, len(mountConfigs))
-	var wg sync.WaitGroup
-	for i, mountCfg := range mountConfigs {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			results[i] = buildMount(ctx, cfg, layout, limiter, credentialManager, mountCfg)
-		}()
-	}
-	wg.Wait()
-
-	mounts := make([]vfs.Mount, 0, len(results))
-	drivers := make([]drive.Driver, 0, len(results))
-	var mountErrs []error
-	for i, result := range results {
-		if result.driver != nil {
-			drivers = append(drivers, result.driver)
-		}
-		if result.mount.FS != nil {
-			mounts = append(mounts, result.mount)
-		}
-		if result.err != nil {
-			name := mountConfigs[i].Name
-			logging.L.Warnf("config: mount %q failed, continuing with remaining mounts: %v", name, result.err)
-			mountErrs = append(mountErrs, fmt.Errorf("config: mount %q: %w", name, result.err))
-			mountFailures = append(mountFailures, vfs.MountFailure{Name: name, Err: result.err})
-		}
-	}
-	if len(mounts) == 0 {
-		// A single failing mount must not block the whole namespace: keep the
-		// mounts that initialized and only fail the open when none did.
-		closeMounts(mounts)
-		dropAll(ctx, drivers)
-		if len(mountErrs) == 1 {
-			return nil, nil, mountErrs[0]
-		}
-		return nil, nil, fmt.Errorf("config: all mounts failed: %w", errors.Join(mountErrs...))
-	}
-
 	if opts.MountName != "" && !opts.ForceNamespace {
-		// The single-mount fast path hands back the drive's own VFS. The
-		// mount's FS field is typed vfs.MountedFileSystem (which does not
-		// declare the observation surfaces), but every mount built here is a
-		// *vfs.VFS, so the BuiltFileSystem contract is re-established in one
-		// place instead of being re-asserted by every CLI caller.
-		fs := mounts[0].FS
+		result := buildMount(ctx, cfg, layout, limiter, credentialManager, mountConfigs[0])
+		if result.err != nil {
+			if result.driver != nil {
+				dropAll(ctx, []drive.Driver{result.driver})
+			}
+			return nil, nil, fmt.Errorf("config: mount %q: %w", mountConfigs[0].Name, result.err)
+		}
+		fs := result.mount.FS
 		opened, ok := fs.(BuiltFileSystem)
 		if !ok {
-			return nil, nil, fmt.Errorf("config: mount %q does not expose upload/diagnostics surfaces", mounts[0].Name)
+			closeMounts([]vfs.Mount{result.mount})
+			if result.driver != nil {
+				dropAll(ctx, []drive.Driver{result.driver})
+			}
+			return nil, nil, fmt.Errorf("config: mount %q does not expose upload/diagnostics surfaces", mountConfigs[0].Name)
 		}
 		return opened, func() {
 			flushReadCache(fs)
+			closeMounts([]vfs.Mount{result.mount})
+			if result.driver != nil {
+				dropAll(ctx, []drive.Driver{result.driver})
+			}
+		}, nil
+	}
+
+	if !opts.LazyMounts {
+		results := make([]mountBuildResult, len(mountConfigs))
+		var wg sync.WaitGroup
+		for i, mountCfg := range mountConfigs {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				results[i] = buildMount(ctx, cfg, layout, limiter, credentialManager, mountCfg)
+			}()
+		}
+		wg.Wait()
+
+		mounts := make([]vfs.Mount, 0, len(results))
+		drivers := make([]drive.Driver, 0, len(results))
+		var mountErrs []error
+		for i, result := range results {
+			if result.driver != nil {
+				drivers = append(drivers, result.driver)
+			}
+			if result.mount.FS != nil {
+				mounts = append(mounts, result.mount)
+			}
+			if result.err != nil {
+				name := mountConfigs[i].Name
+				logging.L.Warnf("config: mount %q failed, continuing with remaining mounts: %v", name, result.err)
+				mountErrs = append(mountErrs, fmt.Errorf("config: mount %q: %w", name, result.err))
+				mountFailures = append(mountFailures, vfs.MountFailure{Name: name, Err: result.err})
+			}
+		}
+		if len(mounts) == 0 {
+			// A single failing mount must not block the whole namespace: keep the
+			// mounts that initialized and only fail the open when none did.
+			closeMounts(mounts)
+			dropAll(ctx, drivers)
+			if len(mountErrs) == 1 {
+				return nil, nil, mountErrs[0]
+			}
+			return nil, nil, fmt.Errorf("config: all mounts failed: %w", errors.Join(mountErrs...))
+		}
+		ns, err := vfs.NewNamespace(mounts)
+		if err != nil {
+			closeMounts(mounts)
+			dropAll(ctx, drivers)
+			return nil, nil, err
+		}
+		ns.SetMountFailures(mountFailures)
+		return ns, func() {
+			flushReadCache(ns)
 			closeMounts(mounts)
 			dropAll(ctx, drivers)
 		}, nil
 	}
-	ns, err := vfs.NewNamespace(mounts)
+
+	// Namespace mode: mounts are opened on first access, so a cold start pays
+	// the driver Init and root-resolve cost only for the mount a command
+	// actually touches. Root listing still knows every configured name.
+	var lazyMu sync.Mutex
+	var lazyDrivers []drive.Driver
+	lazyMounts := make([]vfs.LazyMount, 0, len(mountConfigs))
+	for _, mountCfg := range mountConfigs {
+		mountCfg := mountCfg
+		lazyMounts = append(lazyMounts, vfs.LazyMount{
+			Name: mountCfg.Name,
+			Open: func(openCtx context.Context) (*vfs.VFS, error) {
+				result := buildMount(openCtx, cfg, layout, limiter, credentialManager, mountCfg)
+				lazyMu.Lock()
+				if result.driver != nil {
+					lazyDrivers = append(lazyDrivers, result.driver)
+				}
+				lazyMu.Unlock()
+				if result.err != nil {
+					return nil, fmt.Errorf("config: mount %q: %w", mountCfg.Name, result.err)
+				}
+				fs, ok := result.mount.FS.(*vfs.VFS)
+				if !ok {
+					return nil, fmt.Errorf("config: mount %q does not expose a VFS instance", mountCfg.Name)
+				}
+				return fs, nil
+			},
+		})
+	}
+	ns, err := vfs.NewLazyNamespace(lazyMounts, mountFailures)
 	if err != nil {
-		closeMounts(mounts)
-		dropAll(ctx, drivers)
 		return nil, nil, err
 	}
-	ns.SetMountFailures(mountFailures)
 	return ns, func() {
 		flushReadCache(ns)
-		closeMounts(mounts)
+		_ = ns.Close(context.Background())
+		lazyMu.Lock()
+		drivers := append([]drive.Driver(nil), lazyDrivers...)
+		lazyMu.Unlock()
 		dropAll(ctx, drivers)
 	}, nil
 }
@@ -801,6 +915,13 @@ func buildMount(ctx context.Context, cfg *config.Config, layout RuntimeLayout, l
 		}
 		drv = crypt.NewDriver(drv, cp, crypt.DriverOptions{ContentDedup: enc.ContentDedup})
 	}
+	listTTL, listMaxBytes, err := listCacheSettings(cfg, mountCfg)
+	if err != nil {
+		result.err = err
+		return result
+	}
+	mountListCacheDir := filepath.Join(layout.ListCacheDir, mountCfg.Name)
+	listIdentity := listCacheIdentity(cfg, mountCfg, rootID, enc)
 	maxBytes := readCache.MaxSizeBytes()
 	// An unset max_size falls back to the default; an explicit "0"
 	// disables the read cache for this mount (the store short-circuits).
@@ -822,17 +943,21 @@ func buildMount(ctx context.Context, cfg *config.Config, layout RuntimeLayout, l
 		return result
 	}
 	fs, err := vfs.New(drv, vfs.Options{
-		Name:          mountCfg.Name,
-		ReadCacheDir:  mountReadCacheDir,
-		UploadDir:     mountUploadDir,
-		CacheMaxBytes: maxBytes,
-		RootID:        rootID,
-		Encrypted:     enc.Password != "",
-		TestEnabled:   mountCfg.TestEnabled,
-		UploadDelay:   uploadDelay,
-		UploadWorkers: upload.UploadWorkers,
-		DeleteDelay:   deleteDelay,
-		Read:          readOverride,
+		Name:              mountCfg.Name,
+		ReadCacheDir:      mountReadCacheDir,
+		UploadDir:         mountUploadDir,
+		CacheMaxBytes:     maxBytes,
+		RootID:            rootID,
+		Encrypted:         enc.Password != "",
+		TestEnabled:       mountCfg.TestEnabled,
+		UploadDelay:       uploadDelay,
+		UploadWorkers:     upload.UploadWorkers,
+		DeleteDelay:       deleteDelay,
+		Read:              readOverride,
+		ListCacheDir:      mountListCacheDir,
+		ListCacheTTL:      listTTL,
+		ListCacheMaxBytes: listMaxBytes,
+		ListCacheIdentity: listIdentity,
 	})
 	if err != nil {
 		result.err = err

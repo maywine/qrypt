@@ -7,17 +7,21 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/yinzhenyu/qrypt/internal/cli/i18n"
 	cliruntime "github.com/yinzhenyu/qrypt/internal/cli/runtime"
+	"github.com/yinzhenyu/qrypt/pkg/config"
 	"github.com/yinzhenyu/qrypt/pkg/drive"
 	syncer "github.com/yinzhenyu/qrypt/pkg/syncer"
 	"github.com/yinzhenyu/qrypt/pkg/util"
 	"github.com/yinzhenyu/qrypt/pkg/vfs"
 	"github.com/yinzhenyu/qrypt/pkg/vfs/diagnostics"
+	"github.com/yinzhenyu/qrypt/pkg/vfs/vfstypes"
 )
 
 func NewListCmd(rt cliruntime.Runtime) *cobra.Command {
@@ -35,7 +39,30 @@ func NewListCmd(rt cliruntime.Runtime) *cobra.Command {
 	cmd.Flags().Bool("jsonl", false, "write JSON Lines output (one entry per line)")
 	cmd.Flags().Bool("human", false, "human-readable sizes (K/M/G/T)")
 	cmd.Flags().Bool("remote-names", false, "include backend remote names and raw paths")
+	cmd.Flags().Bool("refresh", false, "refetch the listing from the backend, bypassing caches")
 	return cmd
+}
+
+// listCacheInvalidator is implemented by the resident-Core client; refresh
+// invalidates the owner's persisted listing before refetching.
+type listCacheInvalidator interface {
+	InvalidateListCache(ctx context.Context, path string) error
+}
+
+func invalidateListCacheForRefresh(ctx context.Context, cmd *cobra.Command, filesystem any) error {
+	refresh, _ := cmd.Flags().GetBool("refresh")
+	if !refresh {
+		return nil
+	}
+	path := "/"
+	if args := cmd.Flags().Args(); len(args) > 0 {
+		path = args[0]
+	}
+	invalidator, ok := filesystem.(listCacheInvalidator)
+	if !ok {
+		return nil
+	}
+	return invalidator.InvalidateListCache(ctx, path)
 }
 
 func runList(rt cliruntime.Runtime) func(*cobra.Command, []string) error {
@@ -44,11 +71,24 @@ func runList(rt cliruntime.Runtime) func(*cobra.Command, []string) error {
 		if len(args) > 0 {
 			path = args[0]
 		}
-		ctx, fs, cleanup, err := rt.OpenFileSystem(cmd)
+		if vfstypes.CleanVirtualPath(path) == "/" {
+			// The namespace root is derived from the configuration, not from
+			// backend state: render it without starting or contacting the
+			// resident Core.
+			state, err := rt.CommandConfig(cmd)
+			if err != nil {
+				return err
+			}
+			return renderRootListing(rt, cmd, rootEntriesFromConfig(state.Cfg))
+		}
+		ctx, fs, cleanup, err := openCoreFS(rt, cmd)
 		if err != nil {
 			return err
 		}
 		defer cleanup()
+		if err := invalidateListCacheForRefresh(ctx, cmd, fs); err != nil {
+			return err
+		}
 
 		entries, err := fs.List(ctx, path)
 		if err != nil {
@@ -203,7 +243,7 @@ func NewCatCmd(rt cliruntime.Runtime) *cobra.Command {
 
 func runCat(rt cliruntime.Runtime) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, args []string) error {
-		ctx, fs, cleanup, err := rt.OpenFileSystem(cmd)
+		ctx, fs, cleanup, err := openFS(rt, cmd)
 		if err != nil {
 			return err
 		}
@@ -218,6 +258,10 @@ func runCat(rt cliruntime.Runtime) func(*cobra.Command, []string) error {
 				return fmt.Errorf("fs cat --raw: raw read unsupported by filesystem")
 			}
 			rc, err = reader.ReadRaw(ctx, args[0], 0, 0)
+		} else if streamer, ok := fs.(vfs.StreamReader); ok && vfs.HasCapability(fs, vfs.CapabilityStreamRead) {
+			// Cat is a whole-file sequential copy: stream it window by window
+			// instead of materializing the object in the Core or CLI process.
+			rc, err = streamer.ReadStream(ctx, args[0])
 		} else {
 			rc, err = fs.Read(ctx, args[0], 0, 0)
 		}
@@ -253,7 +297,7 @@ recursively under LOCAL; an existing local file is skipped unless --force.`,
 
 func runGet(rt cliruntime.Runtime) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, args []string) error {
-		ctx, fs, cleanup, err := rt.OpenFileSystem(cmd)
+		ctx, fs, cleanup, err := openFS(rt, cmd)
 		if err != nil {
 			return err
 		}
@@ -555,4 +599,62 @@ func (p *progressBar) done(dirName string) {
 		summary = p.loc.T("out.fs.get.downloaded_skipped", downloaded, skipped)
 	}
 	fmt.Fprintf(p.out, "\r  [%s] %d/%d  %s\n", strings.Repeat("#", 20), p.completed, p.total, summary)
+}
+
+// rootEntriesFromConfig mirrors vfs.Namespace's synthetic root entries from
+// the configured mount list. It lets `qrypt fs list /` answer without a Core.
+func rootEntriesFromConfig(cfg *config.Config) []drive.Entry {
+	if cfg == nil {
+		return nil
+	}
+	names := make([]string, 0, len(cfg.Mounts))
+	for _, mount := range cfg.Mounts {
+		names = append(names, mount.Name)
+	}
+	sort.Strings(names)
+	now := time.Now().UTC()
+	entries := make([]drive.Entry, 0, len(names))
+	for _, name := range names {
+		entries = append(entries, drive.Entry{
+			ID:        "/" + name,
+			ParentID:  "/",
+			Name:      name,
+			IsDir:     true,
+			ModTime:   now,
+			CreatedAt: now,
+			UpdatedAt: now,
+		})
+	}
+	return entries
+}
+
+// renderRootListing prints a listing that did not come from a FileSystem.
+func renderRootListing(rt cliruntime.Runtime, cmd *cobra.Command, entries []drive.Entry) error {
+	asJSON, _ := cmd.Flags().GetBool("json")
+	asJSONL, _ := cmd.Flags().GetBool("jsonl")
+	if asJSON && asJSONL {
+		return rt.UsageError(cmd, "--json and --jsonl cannot be used together")
+	}
+	if asJSONL {
+		encoder := json.NewEncoder(cmd.OutOrStdout())
+		encoder.SetEscapeHTML(false)
+		for _, entry := range entries {
+			if err := encoder.Encode(entry); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if asJSON {
+		return cliruntime.WritePrettyJSON(cmd.OutOrStdout(), entries)
+	}
+	human, _ := cmd.Flags().GetBool("human")
+	for _, entry := range entries {
+		size := fmt.Sprintf("%10s", "-")
+		if human {
+			size = fmt.Sprintf("%10s", cliruntime.FormatBytes(entry.Size))
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "%s %s %s\n", "dir ", size, entry.Name)
+	}
+	return nil
 }
