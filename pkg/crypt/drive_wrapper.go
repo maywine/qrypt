@@ -497,12 +497,9 @@ func (d *Driver) Rename(ctx context.Context, entry drive.Entry, newName string) 
 		return renamed, err
 	}
 	if renamed.Name != "" && renamed.Name != encName {
-		cleanupErr := d.rollbackProviderRename(ctx, renamed)
-		message := fmt.Sprintf("crypt: provider stored the rename as %q instead of the requested %q", renamed.Name, encName)
-		if cleanupErr != nil && !errors.Is(cleanupErr, drive.ErrNotFound) {
-			message += fmt.Sprintf("; cleanup failed: %v", cleanupErr)
-		}
-		return drive.Entry{}, fmt.Errorf("%w: %s", drive.ErrConflict, message)
+		// Rename operates on existing data. A conflicting name (or a stale
+		// listing) does not establish that the returned object is disposable.
+		return drive.Entry{}, fmt.Errorf("%w: crypt: provider reported %q after rename to %q", drive.ErrConflict, renamed.Name, encName)
 	}
 	renamed.Extra = drive.EntryExtraWrapper{RemoteName: encName, Raw: renamed.Extra}
 	renamed.Name = newName
@@ -562,7 +559,7 @@ func (d *Driver) PutSource(ctx context.Context, req drive.UploadRequest) (drive.
 		// duplicate plaintext name. Roll the object back and report a
 		// conflict so the upload retries through the replacement path
 		// (temporary upload name + verified rename) instead of diverging.
-		cleanupErr := d.rollbackProviderRename(ctx, entry)
+		cleanupErr := d.removeMismatchedUpload(ctx, entry)
 		message := fmt.Sprintf("crypt: provider stored %q instead of the requested %q", entry.Name, encName)
 		if cleanupErr != nil && !errors.Is(cleanupErr, drive.ErrNotFound) {
 			message += fmt.Sprintf("; cleanup failed: %v", cleanupErr)
@@ -576,12 +573,8 @@ func (d *Driver) PutSource(ctx context.Context, req drive.UploadRequest) (drive.
 	return entry, nil
 }
 
-// rollbackProviderRename removes an object the provider stored under a name we
-// did not ask for. A failure only means a stray object remains visible to a
-// later list; the caller still reports the conflict so no caller records the
-// wrong name, and the removal is never retried blindly because the object may
-// belong to another client.
-func (d *Driver) rollbackProviderRename(ctx context.Context, entry drive.Entry) error {
+// removeMismatchedUpload only cleans up the result of a new upload.
+func (d *Driver) removeMismatchedUpload(ctx context.Context, entry drive.Entry) error {
 	if entry.ID == "" {
 		return nil
 	}

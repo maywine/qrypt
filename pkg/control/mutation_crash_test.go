@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -287,8 +286,7 @@ type crashHarness struct {
 	socket   string
 	log      string
 	storeDir string
-	cmd      *exec.Cmd
-	stop     sync.Once
+	done     <-chan error
 }
 
 func newCrashHarness(t *testing.T, name string) *crashHarness {
@@ -347,14 +345,17 @@ func (h *crashHarness) startWithCrashAt(point, op, crashAt string) *Client {
 	if err := cmd.Start(); err != nil {
 		h.t.Fatalf("start helper: %v", err)
 	}
-	h.cmd = cmd
+	// Each restart owns its own waiter. Cleanup must still reap the retry
+	// process after waitKilled consumed the first child's exit status.
+	done := make(chan error, 1)
+	h.done = done
+	go func() {
+		done <- cmd.Wait()
+		close(done)
+	}()
 	h.t.Cleanup(func() {
-		h.stop.Do(func() {
-			_ = cmd.Process.Kill()
-			// Wait (not Process.Wait) drains the stdout/stderr copy
-			// goroutines, so goleak sees a clean test process.
-			_ = cmd.Wait()
-		})
+		_ = cmd.Process.Kill()
+		<-done
 	})
 	deadline := time.Now().Add(10 * time.Second)
 	for {
@@ -378,11 +379,8 @@ func (h *crashHarness) startWithCrashAt(point, op, crashAt string) *Client {
 // waitKilled blocks until the current child has been killed by SIGKILL.
 func (h *crashHarness) waitKilled() {
 	h.t.Helper()
-	done := make(chan error, 1)
-	go func() { done <- h.cmd.Wait() }()
 	select {
-	case err := <-done:
-		h.stop.Do(func() {}) // Wait already reaped the process.
+	case err := <-h.done:
 		if err == nil {
 			h.t.Fatalf("helper exited without a crash")
 		}

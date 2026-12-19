@@ -121,3 +121,26 @@ func TestWrapperPutSourceRejectsProviderRenamedObject(t *testing.T) {
 		t.Fatalf("removed = %+v, want the renamed object rolled back", raw.removed)
 	}
 }
+
+func (d *providerRenamingDriver) Rename(_ context.Context, entry drive.Entry, name string) (drive.Entry, error) {
+	entry.Name = name + " (1)"
+	return entry, nil
+}
+
+func TestWrapperRenameConflictKeepsExistingObject(t *testing.T) {
+	t.Parallel()
+	cp, err := NewRcloneCipher("password", "salt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := &providerRenamingDriver{}
+	driver := NewDriver(raw, cp, DriverOptions{})
+	entry := drive.Entry{ID: "original", Name: "old.txt"}
+	_, err = driver.Rename(t.Context(), entry, "new.txt")
+	if !errors.Is(err, drive.ErrConflict) {
+		t.Fatalf("Rename error = %v, want drive.ErrConflict", err)
+	}
+	if len(raw.removed) != 0 {
+		t.Fatalf("rename conflict removed existing data: %v", raw.removed)
+	}
+}

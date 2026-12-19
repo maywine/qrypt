@@ -13,6 +13,12 @@
 - 如果一个工具被多次使用留意这个工具是否需要进一步优化、增加功能或被集成到其他工具中，避免重复造轮子。
 - 简化用户心智负担很重要
 
+## 同步上游
+
+- 上游为 [yinzhenyu-su/qrypt](https://github.com/yinzhenyu-su/qrypt) 的 `main`。同步时先用 `git fetch upstream main` 获取原始提交，再用 `git merge --no-ff --no-commit upstream/main` 合入。保留上游提交的原始 SHA、作者和父子关系，禁止用 squash、rebase、逐个 cherry-pick 或源码快照代替整段同步。
+- 在本地解决冲突，合并提交的第二父提交应为选定的上游提交。把合并后的兼容修复和回归测试放在后续独立的本地 commit 中。遵守下方的提交前检查，最后用 `git merge-base --is-ancestor <上游提交> HEAD` 验证历史连通。
+- 解决冲突时保留本仓库的登录、下载校验和调试认证逻辑。真实网盘测试仅在本机手动运行，合并工作流时检查 GitHub Actions 仍只使用模拟网盘和本地存储。
+
 ## 开发检查清单
 
 - 提交前确保通过本地 CI；在 `main` 分支提交或合并前，必须使用与 `.github/workflows/ci.yaml` 相同的 Go 版本运行 `scripts/ci/check-all.sh`，退出码为 0 且输出 `== local CI check passed ==`。检查后若继续修改待提交内容，须重新运行。
