@@ -3,6 +3,7 @@ package mount
 import (
 	"io"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -234,6 +235,10 @@ func childPath(parent, name string) string {
 }
 
 func isFinderDirectoryCreate(path string) bool {
+	// Outside macOS, an extensionless regular file must still get a file handle.
+	if runtime.GOOS != "darwin" {
+		return false
+	}
 	name := filepath.Base(path)
 	return !strings.Contains(name, ".") && !strings.HasPrefix(name, ".")
 }

@@ -17,9 +17,8 @@ import (
 // when it is tested against FakeDriver: capability declarations must line up
 // with observable behaviour, unsupported operations must classify
 // consistently, listings must be stable, the behaviour checks must pass, and
-// debug snapshots must not carry credential material. Real-provider contract
-// tests run nightly (or manually via the Contract Tests workflow); this file
-// runs on every PR through the normal unit suite.
+// debug snapshots must not carry credential material. This matrix runs on
+// every PR. Real-provider contract tests run manually on local test mounts.
 
 func TestCapabilityDeclarationsMatchBehaviour(t *testing.T) {
 	t.Run("fake default capabilities work", func(t *testing.T) {

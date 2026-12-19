@@ -560,8 +560,8 @@ declarations must match observable behaviour, `UnsupportedOperations` errors
 classify as unsupported, listings must be stable across calls,
 `drive.RunBehaviorChecks` must pass, and debug snapshots must not carry
 credential material. Keep the golden-reference behaviour (fake, localfs)
-green; real-provider contract runs happen nightly or manually via the
-Contract Tests workflow.
+green. To test a real provider locally, run `qrypt probe test contract --mount NAME`
+against a running mount with `test_enabled = true`.
 
 ## Checklist
 

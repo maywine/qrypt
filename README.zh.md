@@ -3,7 +3,6 @@
 # qrypt
 
 [![CI](https://github.com/maywine/qrypt/actions/workflows/ci.yaml/badge.svg)](https://github.com/maywine/qrypt/actions/workflows/ci.yaml)
-[![Contract Tests](https://github.com/maywine/qrypt/actions/workflows/contract.yaml/badge.svg)](https://github.com/maywine/qrypt/actions/workflows/contract.yaml)
 [![Nightly Quality Gates](https://github.com/maywine/qrypt/actions/workflows/nightly.yaml/badge.svg)](https://github.com/maywine/qrypt/actions/workflows/nightly.yaml)
 [![Go](https://img.shields.io/github/go-mod/go-version/maywine/qrypt)](https://go.dev)
 [![License](https://img.shields.io/github/license/maywine/qrypt)](LICENSE)

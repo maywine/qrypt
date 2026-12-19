@@ -204,8 +204,7 @@ for the default same-user local workflow.
 running mount server (`qrypt mount --config ./qrypt.toml`). The built-in
 per-config probe socket is resolved automatically. The mount must
 have `test_enabled = true` in its `[[mounts]]` block; unlisted mounts are
-rejected with 403. This is the same suite the Contract Tests CI workflow
-runs nightly against real providers.
+rejected with 403. Run this suite manually on a local test mount.
 
 Use `collect` first when you are unsure. Use `raw` when you already know which
 endpoint you need. Use `watch` when the issue only appears during a time window,

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strconv"
 	"testing"
 	"time"
 
@@ -453,6 +454,34 @@ func TestDriverReadUsesEncryptedRange(t *testing.T) {
 		t.Fatalf("encrypted source budget one: bytes=%d error=%v", len(content), err)
 	}
 
+}
+
+func TestDriverReadSmallFilesWithClampedRanges(t *testing.T) {
+	t.Parallel()
+	cp, err := NewRcloneCipher("password", "salt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []int{1, 26, FileHeaderSize - 1, FileHeaderSize, FileHeaderSize + 1} {
+		t.Run(strconv.Itoa(n), func(t *testing.T) {
+			plain := bytes.Repeat([]byte("a"), n)
+			encrypted, err := io.ReadAll(NewEncryptingReader(bytes.NewReader(plain), cp, [FileNonceSize]byte{}, int64(n)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := &clampingRawDriver{recordingRawDriver: recordingRawDriver{data: encrypted}}
+			drv := NewDriver(raw, cp, DriverOptions{})
+			rc, err := drv.Read(t.Context(), drive.Entry{ID: "file", Size: int64(n)}, 0, int64(n))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rc.Close()
+			got, err := io.ReadAll(rc)
+			if err != nil || !bytes.Equal(got, plain) {
+				t.Fatalf("read %d bytes, want %d matching bytes, err=%v", len(got), n, err)
+			}
+		})
+	}
 }
 
 func TestDriverReadPassesEncryptedSizeToRawDriver(t *testing.T) {

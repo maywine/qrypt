@@ -4,9 +4,7 @@
 # provider (pkg/testsupport/simread). Hermetic mode needs no network, no
 # credentials and no clock-sensitive thresholds.
 #
-# Real-cloud mode runs the same sustained-read probe the maintainers use for
-# read tuning. It is only invoked by .github/workflows/read-gates.yaml when the
-# optional secret/variable are configured; it never runs on pull requests.
+# Developers can opt into a sustained read on a local test mount with --real-cloud.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -28,8 +26,7 @@ Hermetic mode (default) runs the deterministic read-path tests:
 
 Real-cloud mode mounts the configured provider through
 scripts/dev/debug-mount.sh and runs a sustained sequential read probe. It
-requires both --config and a mount name, and is skipped by CI when the optional
-secret/variable are absent.
+requires both --config and a mount name. GitHub Actions runs hermetic mode only.
 USAGE
 }
 

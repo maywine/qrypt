@@ -822,7 +822,29 @@ func TestAdapterAppleCopySourceXattrPreparesFinderDirectoryCopy(t *testing.T) {
 	}
 }
 
+func TestAdapterCreateExtensionlessFiles(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("Finder has its own directory creation workaround")
+	}
+	fs := &createRouteFS{stubFS: stubFS{entries: map[string]drive.Entry{
+		"/": {ID: "root", IsDir: true},
+	}}}
+	ad := newAdapter(fs, StatfsOptions{})
+	if errc, fh := ad.Create("/tmp", 0, fuse.S_IFREG|0o600); errc != 0 || fh == 0 {
+		t.Errorf("Create regular file err=%d fh=%d, want success and a handle", errc, fh)
+	}
+	if errc := ad.Mknod("/README", fuse.S_IFREG|0o644, 0); errc != 0 {
+		t.Errorf("Mknod regular file err=%d, want 0", errc)
+	}
+	if got := strings.Join(fs.created, ","); got != "/tmp,/README" || len(fs.mkdirs) != 0 {
+		t.Fatalf("created=%v mkdirs=%v, want two files and no directories", fs.created, fs.mkdirs)
+	}
+}
+
 func TestAdapterCreateRoutesFinderDirectoryCreatesToMkdir(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Finder workaround only applies on macOS")
+	}
 	fs := &createRouteFS{stubFS: stubFS{entries: map[string]drive.Entry{
 		"/": {ID: "root", Name: "", IsDir: true},
 	}}}

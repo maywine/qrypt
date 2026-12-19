@@ -345,7 +345,9 @@ func (d *Driver) fileNonce(ctx context.Context, entry drive.Entry) ([FileNonceSi
 	if cached, ok := d.nonceCache.Load(entry.ID); ok {
 		return cached.([FileNonceSize]byte), nil
 	}
-	rc, err := d.raw.Read(ctx, entry, 0, int64(FileHeaderSize))
+	// The header is always FileHeaderSize bytes, even for smaller plaintexts.
+	// ReadRaw supplies the ciphertext size to backends that clamp ranges.
+	rc, err := d.ReadRaw(ctx, entry, 0, int64(FileHeaderSize))
 	if err != nil {
 		return [FileNonceSize]byte{}, err
 	}

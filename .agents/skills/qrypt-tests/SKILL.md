@@ -1,6 +1,6 @@
 ---
 name: qrypt-tests
-description: Run qrypt tests manually — local hygiene/unit/race/coverage/fuzz gates, real-netdisk contract and probe tests against configured mounts (local temp mount or a long-lived mount server), and manual GitHub workflow runs (Contract Tests, Nightly Quality Gates). Use when asked to run or rerun tests, run a contract/probe test on a specific mount, refresh the contract secret, or explain a failed contract/nightly run.
+description: Run qrypt tests manually — local hygiene/unit/race/coverage/fuzz gates, real-netdisk contract and probe tests against configured mounts (local temp mount or a long-lived mount server), and manual GitHub runs of Nightly Quality Gates and Read Gates. Use when asked to run or rerun tests, run a contract/probe test on a specific mount, or explain a failed test run.
 ---
 
 # Qrypt 手动运行测试
@@ -24,7 +24,6 @@ description: Run qrypt tests manually — local hygiene/unit/race/coverage/fuzz 
 | fuzz | `scripts/ci/fuzz-nightly.sh 10s` |
 | 真实网盘单次测试（隔离临时挂载） | `scripts/dev/debug-mount.sh <mount> <test>` |
 | 真实网盘 contract（本机常驻挂载） | `QRYPT_CONTRACT_CONFIG=./qrypt.toml scripts/ci/test-layers.sh integration <mount>...` |
-| CI 上跑指定 mount 的 contract | `gh workflow run contract.yaml -f mounts=<a>,<b>` |
 | CI 上跑 nightly 门禁 | `gh workflow run nightly.yaml` |
 
 ## 0. 前置检查
@@ -183,59 +182,18 @@ staging 缺失/大小不匹配的排查与恢复，见 `vfs-upload-recovery` ski
 ## 3. 在 CI 上手动跑
 
 ```bash
-# 指定 mount（逗号分隔），覆盖 repository variable
-gh workflow run contract.yaml -f mounts=quark-test
-gh workflow run contract.yaml -f 'mounts=quark-test, jianguoyun'
-
-# 不带输入 = CONTRACT_MOUNTS_JSON 里的全部 mount
-gh workflow run contract.yaml
-
+gh workflow run read-gates.yaml
 gh workflow run nightly.yaml
 
 # 跟进结果
-gh run list -w contract.yaml -L 3
+gh run list -w nightly.yaml -L 3
 gh run watch <run-id> --exit-status
 gh run view <run-id> --log-failed
 ```
 
-- `schedule`（nightly cron）只跑 `CONTRACT_NIGHTLY_MOUNTS_JSON`（当前 `["jianguoyun"]`）。
-  凭证只存在于运行期轮换会话里的 mount（quark 类）必须手动 dispatch。
-- 手动 dispatch 可用的 mount 必须仍在 `CONTRACT_MOUNTS_JSON` 里 —— 它也决定 secret
-  里保留哪些 mount。详见 `docs/for-developer/quality-gates.md`。
+真实网盘测试仅在本机手动执行，见第 2 节。
 
-## 4. contract secret 过期（典型的 `mount "X" not found`）
-
-顺序执行，不要跳步：
-
-```bash
-# 1) 先确认共享凭据是否还有效（会刷新/轮换会话）
-qrypt credential test quark
-
-# 2) 验证选择但不写 secret
-bash scripts/dev/sync-contract-config.sh --dry-run
-
-# 3) 写入 CONTRACT_CONFIG_TOML_B64（内容只经 stdin 传给 gh）
-bash scripts/dev/sync-contract-config.sh
-
-# 4) 重跑该 mount
-gh workflow run contract.yaml -f mounts=quark-test
-```
-
-如果该 mount 还在用内联 cookie（`[mounts.params] cookie`），先切到共享凭据，
-否则同步出去的仍是会过期的副本：
-
-```bash
-qrypt mount set <mount> --credential <credential> --remove-param cookie
-```
-
-用空状态目录模拟 fresh runner（CI 没有本地轮换状态）验证：
-
-```bash
-QRYPT_HOME=/tmp/qrypt-fresh qrypt fs df <mount> --config ./qrypt.toml
-# 期望打印容量；出现 mount "<mount>" not found 说明 init 失败
-```
-
-## 5. 失败排查
+## 4. 失败排查
 
 - **上传一直不排空 / `wait_upload` 超时 / `dirty=1 pending=1`**：先看
   `qrypt fs pending --verbose` 和 `qrypt fs journal`。`permanent_fail` 是终态，
@@ -250,8 +208,6 @@ QRYPT_HOME=/tmp/qrypt-fresh qrypt fs df <mount> --config ./qrypt.toml
   # 路径由 storage.log_dir 或 <storage.work_dir>/logs 决定；两者都没配时只在 stderr
   grep 'config: mount .* failed' ~/.qrypt/logs/qrypt-error.log | tail -n 20
   ```
-
-  CI 日志里对应 `== mount init failures in ... ==` 段（contract workflow 的失败步骤会打印）。
 - 单 mount 未注册时可直接问服务端确认：
   `qrypt debug raw "/v1/mounts/health?mount=<mount>" --config ./qrypt.toml`
   （缺失时返回 502 `vfs: mount "X" not found`）。
@@ -265,7 +221,7 @@ QRYPT_HOME=/tmp/qrypt-fresh qrypt fs df <mount> --config ./qrypt.toml
 - **本地 `check-hygiene` 报 ShellCheck 版本不符**：见 §1a，装 pinned 工具而不是
   改版本。
 
-## 6. 约束
+## 5. 约束
 
 - 绝不打印 secret、cookie、token；`sync-contract-config.sh` 只把 base64 经 stdin
   交给 `gh secret set`，不要改成文件或命令行参数。

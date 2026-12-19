@@ -1,17 +1,14 @@
 # 质量门禁（CI Workflows）
 
-qrypt 用五个 GitHub Actions workflow 组成质量体系：每 PR 的快速检查、
-每夜的读路径与全量门禁、真实网盘 contract 套件，以及 tag 触发的发布。本地开发时
-对应的脚本见文末。
+qrypt 通过 GitHub Actions 执行 PR 检查、夜间质量门禁和版本发布。真实网盘测试由开发者在本机手动运行。
 
 ## Workflow 总览
 
 | Workflow | 触发 | 内容 | 状态徽章 |
 | --- | --- | --- | --- |
 | `CI` (ci.yaml) | PR / push main | vet、staticcheck、golangci-lint、govulncheck、gofmt、**repo hygiene**（`go mod tidy -diff`、actionlint、shellcheck、空白/冲突标记）、`go test ./...`、VFS 稳定性 ×3、localfs smoke、race（PR 只跑 diff 可达包的 `race-changed`，push main 跑全量 `race`）、**PR coverage 快照**、**Windows 编译+单测门禁**、**PR 标题校验**；push main 时先由 `detect` 判断能否复用 PR 的 CI（见下） | README |
-| `Contract Tests` (contract.yaml) | 手动 dispatch 或 nightly cron | 对每个启用的 mount 跑真实网盘 contract 套件（auth/contract/crud/fs/instantupload/resume/multipart），`test_enabled = true` 的 mount 才可测；nightly 只跑 `CONTRACT_NIGHTLY_MOUNTS_JSON` 里的无人值守子集 | README |
 | `Nightly Quality Gates` (nightly.yaml) | 每天 18:00 UTC | **fuzz**（每 fuzzer 30s，失败上传 corpus artifact）、**coverage 硬性 floor gate**、全量 race（backstop）、**拆成 4 个 `race-shard` 并行跑**、全量测试、**Windows 真实挂载冒烟**（WinFsp） | README |
-| `Read Gates` (read-gates.yaml) | PR / nightly cron | **读路径确定性门禁**：自适应前台分片、lookahead 去重、范围重试/截断重放，全部跑在 `pkg/testsupport/simread` 模拟 provider 上（无网络、无凭证）；真实网盘持续读探测只在配置了可选 secret 时运行，缺失时跳过而非失败 | —（未挂徽章） |
+| `Read Gates` (read-gates.yaml) | PR / nightly cron / 手动 dispatch | 使用 `pkg/testsupport/simread` 模拟网盘，验证自适应前台分片、预读去重和范围重试 | — |
 | `Release` (release.yaml) | push `v*` tag / 手动 dispatch | `verify` 校验 tag 在 main 上且对应 tree 的 CI 已全绿，然后生成 changelog PR、构建 linux/windows/darwin 产物、跑 Windows 发布包挂载冒烟并发布 | README |
 
 ## 合并后复用 PR 检查（ci.yaml `detect`）
@@ -60,16 +57,10 @@ windows amd64/arm64 交叉编译）、`dist-darwin`（macos-15，amd64+arm64）�
 ## 手动触发
 
 ```bash
-# Contract Tests：指定 mount（逗号分隔），覆盖 repository variable
-gh workflow run "Contract Tests" -f mounts=yun139,115
-
-# Contract Tests：不带输入 = 跑 CONTRACT_MOUNTS_JSON 里的全部 mount
-gh workflow run "Contract Tests"
-
 # Nightly Quality Gates（fuzz + coverage gate + race + all）
 gh workflow run "Nightly Quality Gates"
 
-# Read Gates（读路径确定性门禁；配置了真实网盘 secret 时额外跑持续读探测）
+# Read Gates（模拟网盘读路径测试）
 gh workflow run "Read Gates"
 
 # Release：重跑失败的发布（tag 已存在；verify 会重新校验它仍指向已绿的提交）
@@ -78,15 +69,6 @@ gh workflow run release.yaml -f version=vX.Y.Z
 
 正式发布优先 push `v*` tag，由 `release.yaml` 的 `verify` 把关；dispatch 只是
 tag 已存在时的重试/恢复入口，不会绕过 `verify`。
-
-nightly cron 只跑 `CONTRACT_NIGHTLY_MOUNTS_JSON` 里的子集。定时任务是无人值守的，
-只能放凭证在两次运行之间仍然有效的 mount：quark 这类 provider 的凭证只存在于
-运行期轮换的会话状态里，而每次 CI 都是全新 runner、只能使用配置里的静态 cookie，
-该 cookie 几天内就会过期，之后每次定时任务都会以 `mount "X" not found` 失败
-（`/v1/health` 仍返回 OK，因为失败的 mount 在启动时就被跳过了）。这类 mount
-请手动 dispatch，并在跑之前先按下面的步骤重建 secret。
-
-Fork 首次启用 Actions 时，如果两个 contract 变量和配置 secret 都未设置，定时任务会给出提示并跳过真实网盘测试。填入任一项后，定时任务会校验剩余配置。手动触发缺少配置时会报错；具体缺项可在运行页面的 Annotations 中查看。
 
 ## 读路径门禁（read-gates.yaml）
 
@@ -115,24 +97,13 @@ stall 都按配置的模拟值发生，只有 `模拟时长 / TimeScale` 才是�
 `TestSimAdaptiveForegroundSplitUnderBandwidth` 在 TimeScale 2 下约 3 秒跑完，
 生产侧的 350 KiB/s 进入阈值和 900 KiB/s 退出阈值保持原值。
 
-workflow 有三个 job：
-
-- `setup`：只把可选的 secret/variable 转成布尔 `enabled` 输出，值本身不打印、
-  不导出；secret 无法用在 job 级 `if` 里，所以需要这一步中转。
-- `hermetic`（PR + nightly）：运行 `scripts/ci/read-gate.sh`；纯 Go，不需要 FUSE
-  头文件，是合并前必须为绿的检查。
-- `real-cloud`（手动 / nightly，可选）：仅当 secret `READ_GATE_CONFIG_TOML_B64`
-  与 repository variable `READ_GATE_MOUNT` 都存在且当前不是 PR 时运行，通过
-  `scripts/dev/debug-mount.sh ... read` 对真实挂载做一次持续顺序读探测；两者缺失
-  时 job 被跳过而不是失败，因此无凭证的贡献者和维护者不会看到红灯。
-
-本地等价命令：
+`hermetic` 任务使用纯 Go 测试。开发者也可以在本机运行相同的检查。
 
 ```bash
 # 只跑确定性读路径门禁（与 workflow 的 hermetic job 相同，秒级完成）
 scripts/ci/read-gate.sh
 
-# 有真实 mount 时运行同一个持续读探测；`--` 之后原样传给 probe test read
+# 仅在本机手动执行实盘持续读探测，`--` 之后的参数传给 probe test read
 scripts/ci/read-gate.sh --real-cloud <mount> --config ./qrypt.toml -- \
   --size 64m --block-size 1m --samples 2 --cache-mode cold
 ```
@@ -158,11 +129,8 @@ scripts/ci/read-gate.sh --real-cloud <mount> --config ./qrypt.toml -- \
    `drive.FakeDriver` 统一检查 capability 声明与行为一致、unsupported
    分类、列表稳定性、`RunBehaviorChecks`、debug snapshot 无凭证；
    能力集合本身被 pin，新增能力必须显式。
-2. **真实 provider（nightly 子集 / 手动全量）**：Contract Tests workflow 按
-   mount 并行跑，每个 job 启动一个共享 mount 服务器（socket 由配置自动解析），
-   `test_enabled = true` 的 mount 通过 `qrypt probe test` 入口执行。启用前会先查
-   `/v1/mounts/health`，确认该 mount 真的在服务端注册成功；缺失时重启一次，
-   仍缺失则按初始化失败报错，并从运行时错误日志里带出原因。
+2. **本机实盘测试**。为测试挂载设置 `test_enabled = true`，启动挂载服务后运行
+   `qrypt probe test contract --mount <挂载名>`。详见[调试指南](debug.md)。
 
 ## 仓库卫生门禁
 
@@ -177,46 +145,6 @@ scripts/ci/read-gate.sh --real-cloud <mount> --config ./qrypt.toml -- \
 - 空白与冲突标记：CI 用 `QRYPT_DIFF_BASE` 限定本次改动范围跑
   `git diff --check`，并显式扫描新增行里的 `<<<<<<<`/`=======`/`>>>>>>>`；
   浅克隆取不到 base 时会告警并退化为只检查未提交改动。
-
-## 配置项
-
-- `CONTRACT_CONFIG_TOML_B64`（secret）：Contract Tests 使用的
-  `qrypt.toml` 的 base64。内容含真实凭证，只进 secret，绝不进日志。
-- `READ_GATE_CONFIG_TOML_B64`（secret，可选）：Read Gates 真实网盘持续读探测
-  使用的 `qrypt.toml` 的 base64；未配置时 `real-cloud` job 自动跳过。
-- `READ_GATE_MOUNT`（repository **variable**，可选）：上述配置里要探测的 mount
-  名称；与 secret 同时存在才会运行 `real-cloud`。
-- `CONTRACT_MOUNTS_JSON`（repository **variable**）：默认跑 contract 的
-  mount 列表（JSON 数组）。**必须用 variable 而不是 secret**：GitHub
-  会把含 secret 的 job output 脱敏为 `***`，导致
-  `fromJson("***")` 展开失败、matrix job 不创建。
-  同步本机配置：`gh variable set CONTRACT_MOUNTS_JSON --body '["yun139","115"]'`。
-  这个列表同时决定 secret 里保留哪些 mount，所以手动 dispatch 用到的 mount
-  必须一直在里面。
-- `CONTRACT_NIGHTLY_MOUNTS_JSON`（repository **variable**）：nightly cron
-  实际执行的子集，必须是 `CONTRACT_MOUNTS_JSON` 的子集（否则 setup job 直接
-  报错）。只放无人值守安全的 mount，目前是
-  `gh variable set CONTRACT_NIGHTLY_MOUNTS_JSON --body '["jianguoyun"]'`。
-  没列进去的 mount 会被跳过，setup 日志会打印被排除的清单，避免新增 mount
-  悄悄漏跑。
-
-从本地配置更新 contract secret（需要 Go 和已登录且有仓库 secrets 写权限的 `gh`）：
-
-```bash
-# 先读取仓库 variable 并检查选择，不写入 secret
-bash scripts/dev/sync-contract-config.sh --dry-run
-# 默认读取当前目录 ./qrypt.toml，更新当前仓库 secret
-bash scripts/dev/sync-contract-config.sh
-# 可显式指定配置和目标仓库
-bash scripts/dev/sync-contract-config.sh --config ./qrypt.toml --repo OWNER/REPO
-```
-
-脚本按 variable 中的 mount `name` 精确筛选，保留全局设置和选中 mount 的完整配置
-（包括 params、加密设置），顺序与 variable 一致。缺失、重复或未设置
-`test_enabled = true` 的 mount 会使更新失败。若全局 `upload.default_mount`
-不在选择中，会移除它及 `default_path`，保留其他上传设置。
-base64 内容仅通过标准输入传给 `gh secret set CONTRACT_CONFIG_TOML_B64`，
-不打印配置、不创建明文或 base64 临时文件，也不修改本地配置或仓库 variable。
 
 ## Fuzz 与 corpus
 
